@@ -1,0 +1,16 @@
+{
+  "name": "Consulta de jugadores",
+  "short_name": "Jugadores",
+  "description": "Consultar por DNI si el jugador tiene seguro y si debe cuota",
+  "start_url": "./consulta",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f6f8",
+  "theme_color": "#16263d",
+  "lang": "es",
+  "icons": [
+    { "src": "img/icono-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "img/icono-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "img/icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

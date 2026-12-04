@@ -1,0 +1,10 @@
+# Protege la carpeta raíz del proyecto cuando se usa dentro de htdocs (XAMPP):
+# solo se puede entrar por /public. Así nadie puede ver el archivo .env ni el código.
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^$ public/ [R=302,L]
+    RewriteRule ^(?!public/) - [F,L]
+</IfModule>
+<IfModule !mod_rewrite.c>
+    Require all denied
+</IfModule>
