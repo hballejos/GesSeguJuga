@@ -7,7 +7,7 @@ cd "$HOME/gessegujuga" || { echo "No existe la carpeta ~/gessegujuga"; exit 1; }
 
 # ---------- PHP: el más nuevo disponible (mínimo 8.3) ----------
 elegir_php() {
-    for c in "${PHP:-}" /opt/cpanel/ea-php85/root/usr/bin/php /opt/cpanel/ea-php84/root/usr/bin/php php /opt/cpanel/ea-php83/root/usr/bin/php; do
+    for c in "${PHP:-}" /opt/alt/php85/usr/bin/php /opt/cpanel/ea-php85/root/usr/bin/php /opt/alt/php84/usr/bin/php /opt/cpanel/ea-php84/root/usr/bin/php php /opt/alt/php83/usr/bin/php /opt/cpanel/ea-php83/root/usr/bin/php; do
         [ -n "$c" ] || continue
         command -v "$c" >/dev/null 2>&1 || continue
         if "$c" -r 'exit(version_compare(PHP_VERSION,"8.3.0",">=")?0:1);' 2>/dev/null; then
