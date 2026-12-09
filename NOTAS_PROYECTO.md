@@ -24,7 +24,8 @@ Hecho:
 - **Copias de seguridad dentro del sistema** (Configuración → Copias de seguridad): Google Drive diaria y cifrada
   (AES-256, clave del club), adjuntos incrementales, retención 30 diarias + 12 mensuales; copia semanal en el
   servidor; historial, descarga descifrada, aviso en el Inicio. Cron cada 15 min `club:respaldo --programado`.
-  Recuperación: `instalador/descifrar.php`, `club:descifrar`, `club:restaurar-adjuntos` (ver LEEME 8 y 9).
+  Restauración desde el sistema (historial o archivo subido, con copia previa automática y vuelta atrás si falla),
+  "Recuperar adjuntos desde Drive", `instalador/descifrar.php`, `club:descifrar`, `club:restaurar-adjuntos` (LEEME 8 y 9).
 
 Pendiente:
 - Error 503 en siniestros con perfil administrativo: esperando los registros del servidor.

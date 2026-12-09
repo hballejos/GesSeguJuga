@@ -8,7 +8,9 @@ use App\Models\RespaldoArchivo;
 use App\Support\Marca;
 use App\Support\Respaldo\Cifrado;
 use App\Support\Respaldo\ClienteDrive;
+use App\Support\Respaldo\ImportarSql;
 use App\Support\Respaldo\VolcadoSql;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
@@ -229,13 +231,13 @@ class RespaldoService
     }
 
     /** Baja una copia de Drive y la descifra con la clave actual. Devuelve la ruta del .sql.gz temporal. */
-    public function descargarDescifrada(Respaldo $r): string
+    public function descargarDescifrada(Respaldo $r, ?string $claveManual = null, ?string $tmp = null): string
     {
-        $clave = $this->clave() ?? throw new RuntimeException('Falta la clave de cifrado.');
+        $clave = $claveManual ?: ($this->clave() ?? throw new RuntimeException('Falta la clave de cifrado.'));
         if ($r->clave_huella && $r->clave_huella !== self::huella($clave)) {
-            throw new RuntimeException('Esta copia se cifró con una clave anterior. Bajala desde Google Drive y descifrala con esa clave (ver LEEME).');
+            throw new RuntimeException('Esta copia se cifró con otra clave (una anterior). Para usarla, entrá a Restaurar y escribí esa clave en "Clave de la copia".');
         }
-        $tmp = $this->dirTemporal();
+        $tmp ??= $this->dirTemporal();
         $enc = $tmp.'/descarga.enc';
         $gz = $tmp.'/'.preg_replace('/\.enc$/', '', $r->archivo ?: 'base.sql.gz');
         $this->cliente()->descargar($r->drive_id, $enc);
@@ -250,6 +252,285 @@ class RespaldoService
         $p = storage_path('app/private/respaldos/servidor/'.$r->archivo);
 
         return $r->archivo && is_file($p) ? $p : null;
+    }
+
+    // ---------- Restauración ----------
+    /** Carpeta de trabajo de la restauración (aparte de la temporal de las copias). */
+    public function dirRestaurar(): string
+    {
+        $dir = storage_path('app/private/respaldos/restaurar');
+        $this->borrarDirectorio($dir);
+        @mkdir($dir, 0700, true);
+
+        return $dir;
+    }
+
+    /**
+     * Prepara la copia a restaurar y devuelve [ruta del .sql.gz, carpeta con adjuntos o null].
+     * $origen: un Respaldo del historial, o la ruta de un archivo subido (.sql.gz.enc, .zip o .sql.gz).
+     *
+     * @return array{0:string, 1:?string}
+     */
+    public function prepararRestauracion(Respaldo|string $origen, ?string $nombreOriginal, ?string $claveManual): array
+    {
+        $dir = $this->dirRestaurar();
+        if ($origen instanceof Respaldo) {
+            if ($origen->destino === 'drive') {
+                $gz = $this->descargarDescifrada($origen, $claveManual, $dir);
+                ImportarSql::verificar($gz);
+
+                return [$gz, null];
+            }
+            $zip = $this->rutaLocal($origen) ?? throw new RuntimeException('La copia ya no está en el servidor.');
+
+            return $this->extraerZip($zip, $dir);
+        }
+
+        $nombre = strtolower((string) $nombreOriginal);
+        if (str_ends_with($nombre, '.zip')) {
+            return $this->extraerZip($origen, $dir);
+        }
+        if (str_ends_with($nombre, '.enc')) {
+            $clave = $claveManual ?: ($this->clave() ?? throw new RuntimeException('Escribí la clave de cifrado de la copia.'));
+            $gz = $dir.'/base.sql.gz';
+            try {
+                Cifrado::descifrarArchivo($origen, $gz, $clave);
+            } catch (Throwable $e) {
+                throw new RuntimeException('No se pudo descifrar: '.$e->getMessage());
+            }
+            ImportarSql::verificar($gz);
+
+            return [$gz, null];
+        }
+        if (str_ends_with($nombre, '.sql.gz') || str_ends_with($nombre, '.gz')) {
+            $gz = $dir.'/base.sql.gz';
+            copy($origen, $gz);
+            ImportarSql::verificar($gz);
+
+            return [$gz, null];
+        }
+        throw new RuntimeException('Formato no reconocido. Subí una copia de Drive (.sql.gz.enc), una del servidor (.zip) o una base (.sql.gz).');
+    }
+
+    /**
+     * Reemplaza TODOS los datos por los de la copia. Antes hay que hacer la copia de seguridad del estado actual.
+     * Conserva la configuración de las copias (conexión con Drive, clave, horarios) y el historial.
+     */
+    public function restaurar(string $gz, ?string $dirAdjuntos, bool $adjuntosDrive, ?string $claveManual, ?int $userId, string $descripcion, ?string $zipRescate = null): Respaldo
+    {
+        $candado = Cache::lock('respaldo-en-curso', 3600);
+        if (! $candado->get()) {
+            throw new RuntimeException('Hay una copia en curso. Esperá a que termine.');
+        }
+        @set_time_limit(0);
+        try {
+            // 1) Lo que se conserva
+            $config = DB::table('configuraciones')->where(fn ($q) => $q->where('clave', 'like', 'google\_%')->orWhere('clave', 'like', 'respaldo\_%'))
+                ->get(['clave', 'valor'])->map(fn ($r) => (array) $r)->all();
+            $historial = DB::table('respaldos')->get()->map(fn ($r) => (array) $r)->all();
+            $indice = DB::table('respaldo_archivos')->get()->map(fn ($r) => (array) $r)->all();
+
+            // 2) La base
+            $conexion = config('database.connections.'.config('database.default'));
+            try {
+                $sentencias = ImportarSql::desdeConfig($conexion)->importar($gz);
+            } catch (Throwable $e) {
+                // Se cortó a la mitad: volver a dejar la base como estaba, con la copia previa
+                report($e);
+                $motivo = Str::limit($e->getMessage(), 200);
+                try {
+                    if (! $zipRescate || ! is_file($zipRescate)) {
+                        throw new RuntimeException('no está la copia previa');
+                    }
+                    [$gzPrevia] = $this->extraerZip($zipRescate, $this->dirRestaurar());
+                    ImportarSql::desdeConfig($conexion)->importar($gzPrevia);
+                    $this->reponerConservado($config, $historial, $indice);
+                } catch (Throwable $e2) {
+                    report($e2);
+                    throw new RuntimeException("Falló a la mitad ({$motivo}) y no se pudo volver atrás solo. Restaurá la copia \"antes de restaurar\" del historial (o el archivo {$zipRescate}) con phpMyAdmin.");
+                }
+                throw new RuntimeException("Falló a la mitad ({$motivo}). Se volvió a dejar todo como estaba antes.");
+            }
+            DB::purge();
+            DB::reconnect();
+            Artisan::call('migrate', ['--force' => true]); // por si la copia es de una versión anterior
+
+            // 3) Volver a poner lo conservado
+            $this->reponerConservado($config, $historial, $indice);
+            $usuarios = DB::table('users')->pluck('id')->flip();
+
+            // 4) Archivos adjuntos
+            $detalleAdj = 'Adjuntos: no se tocaron.';
+            if ($dirAdjuntos) {
+                $n = $this->copiarAdjuntos($dirAdjuntos);
+                $detalleAdj = "Adjuntos: {$n} recuperados de la copia.";
+            } elseif ($adjuntosDrive) {
+                $clave = $claveManual ?: $this->clave();
+                if (! $clave || ! $this->driveConectado()) {
+                    $detalleAdj = 'Adjuntos: no se pudieron bajar (falta conectar Drive o la clave). Usá "Recuperar adjuntos desde Drive".';
+                } else {
+                    [$b, $ig, $err] = $this->restaurarAdjuntosDrive($clave);
+                    $detalleAdj = "Adjuntos desde Drive: {$b} recuperados, {$ig} ya estaban bien".($err ? ", {$err} con error" : '').'.';
+                }
+            }
+
+            return Respaldo::create([
+                'destino' => 'restaurar', 'origen' => 'manual', 'estado' => 'ok', 'user_id' => isset($usuarios[$userId]) ? $userId : null,
+                'mensaje' => "Se restauró {$descripcion} ({$sentencias} sentencias). {$detalleAdj}", 'terminado_at' => now(),
+            ]);
+        } finally {
+            $this->borrarDirectorio(storage_path('app/private/respaldos/restaurar'));
+            $candado->release();
+        }
+    }
+
+    /**
+     * Baja de Drive los adjuntos que faltan o están distintos, según el índice de la base.
+     *
+     * @return array{0:int,1:int,2:int} [recuperados, ya estaban bien, con error]
+     */
+    public function restaurarAdjuntosDrive(string $clave, ?callable $avance = null): array
+    {
+        $drive = $this->cliente();
+        $base = storage_path('app/private');
+        $tmp = storage_path('app/private/respaldos/tmp_adjuntos');
+        @mkdir($tmp, 0700, true);
+        $bajados = $iguales = $errores = 0;
+
+        foreach (RespaldoArchivo::whereNotNull('drive_id')->orderBy('id')->cursor() as $a) {
+            $avance && $avance($a);
+            if (! self::rutaSegura($a->ruta)) {
+                $errores++;
+
+                continue;
+            }
+            $destino = $base.'/'.$a->ruta;
+            if (is_file($destino) && sha1_file($destino) === $a->sha1) {
+                $iguales++;
+
+                continue;
+            }
+            try {
+                @mkdir(dirname($destino), 0755, true);
+                $drive->descargar($a->drive_id, $tmp.'/archivo.enc');
+                Cifrado::descifrarArchivo($tmp.'/archivo.enc', $destino.'.parcial', $clave);
+                if (sha1_file($destino.'.parcial') !== $a->sha1) {
+                    throw new RuntimeException('el contenido no coincide');
+                }
+                rename($destino.'.parcial', $destino);
+                $bajados++;
+            } catch (Throwable $e) {
+                @unlink($destino.'.parcial');
+                $errores++;
+                report($e);
+            }
+            @unlink($tmp.'/archivo.enc');
+        }
+        @rmdir($tmp);
+
+        return [$bajados, $iguales, $errores];
+    }
+
+    /** Después de importar: vuelve a poner la configuración de copias, el historial y el índice de adjuntos. */
+    private function reponerConservado(array $config, array $historial, array $indice): void
+    {
+        DB::purge();
+        DB::reconnect();
+        foreach ($config as $c) {
+            DB::table('configuraciones')->updateOrInsert(['clave' => $c['clave']], ['valor' => $c['valor'], 'updated_at' => now()]);
+        }
+        $usuarios = DB::table('users')->pluck('id')->flip();
+        DB::table('respaldos')->delete();
+        foreach (array_chunk($historial, 200) as $lote) {
+            DB::table('respaldos')->insert(array_map(function ($r) use ($usuarios) {
+                if ($r['user_id'] && ! isset($usuarios[$r['user_id']])) {
+                    $r['user_id'] = null;
+                }
+
+                return $r;
+            }, $lote));
+        }
+        $rutas = DB::table('respaldo_archivos')->pluck('ruta')->flip();
+        foreach ($indice as $a) {
+            if (! isset($rutas[$a['ruta']])) {
+                unset($a['id']);
+                DB::table('respaldo_archivos')->insert($a);
+            }
+        }
+        Cache::forget('configuracion');
+    }
+
+    /** @return array{0:string, 1:?string} */
+    private function extraerZip(string $zipRuta, string $dir): array
+    {
+        if (! class_exists(\ZipArchive::class)) {
+            throw new RuntimeException('Falta la extensión zip de PHP.');
+        }
+        $zip = new \ZipArchive;
+        if ($zip->open($zipRuta) !== true) {
+            throw new RuntimeException('El .zip no se pudo abrir.');
+        }
+        if ($zip->locateName('base.sql.gz') === false) {
+            $zip->close();
+            throw new RuntimeException('El .zip no es una copia del sistema (no tiene base.sql.gz).');
+        }
+        $adjuntos = false;
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $n = $zip->getNameIndex($i);
+            if ($n === 'base.sql.gz' || (str_starts_with($n, 'archivos/') && ! str_ends_with($n, '/') && self::rutaSegura(substr($n, 9)))) {
+                $destino = $dir.'/'.$n;
+                @mkdir(dirname($destino), 0700, true);
+                $in = $zip->getStream($n);
+                $out = fopen($destino, 'wb');
+                stream_copy_to_stream($in, $out);
+                fclose($in);
+                fclose($out);
+                $adjuntos = $adjuntos || $n !== 'base.sql.gz';
+            }
+        }
+        $zip->close();
+        ImportarSql::verificar($dir.'/base.sql.gz');
+
+        return [$dir.'/base.sql.gz', $adjuntos ? $dir.'/archivos' : null];
+    }
+
+    private function copiarAdjuntos(string $origen): int
+    {
+        $base = storage_path('app/private');
+        $n = 0;
+        $it = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($origen, \FilesystemIterator::SKIP_DOTS));
+        foreach ($it as $f) {
+            $rel = str_replace('\\', '/', substr($f->getPathname(), strlen($origen) + 1));
+            if (! $f->isFile() || ! self::rutaSegura($rel)) {
+                continue;
+            }
+            @mkdir(dirname($base.'/'.$rel), 0755, true);
+            copy($f->getPathname(), $base.'/'.$rel);
+            $n++;
+        }
+
+        return $n;
+    }
+
+    /** Solo rutas dentro de las carpetas que se respaldan, sin "..". */
+    private static function rutaSegura(string $rel): bool
+    {
+        $primera = explode('/', $rel)[0];
+
+        return ! str_contains($rel, '..') && ! str_starts_with($rel, '/') && ! str_contains($rel, ':')
+            && in_array($primera, (array) config('respaldos.carpetas', []), true);
+    }
+
+    private function borrarDirectorio(string $dir): void
+    {
+        if (! is_dir($dir)) {
+            return;
+        }
+        $it = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS), \RecursiveIteratorIterator::CHILD_FIRST);
+        foreach ($it as $f) {
+            $f->isDir() ? @rmdir($f->getPathname()) : @unlink($f->getPathname());
+        }
+        @rmdir($dir);
     }
 
     // ---------- Internos ----------

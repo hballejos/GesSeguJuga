@@ -33,6 +33,10 @@ class Respaldo extends Model
 
     public function destinoNombre(): string
     {
-        return $this->destino === 'drive' ? 'Google Drive' : 'Servidor';
+        return match ($this->destino) {
+            'drive' => 'Google Drive',
+            'restaurar' => 'Restauración',
+            default => 'Servidor',
+        };
     }
 }

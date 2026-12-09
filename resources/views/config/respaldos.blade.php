@@ -130,7 +130,7 @@
         <tbody>
         @forelse ($historial as $r)
             <tr>
-                <td>{{ $r->created_at->format('d/m/Y H:i') }}<div class="suave">{{ $r->origen === 'programada' ? 'automática' : 'manual'.($r->usuario ? ' · '.$r->usuario->name : '') }}</div></td>
+                <td>{{ $r->created_at->format('d/m/Y H:i') }}<div class="suave">{{ match ($r->origen) { 'programada' => 'automática', 'restauracion' => 'antes de restaurar', default => 'manual' } }}{{ $r->origen !== 'programada' && $r->usuario ? ' · '.$r->usuario->name : '' }}</div></td>
                 <td>{{ $r->destinoNombre() }}</td>
                 <td>
                     @switch($r->estado)
@@ -144,6 +144,7 @@
                 <td class="num">
                     @if ($r->estado === 'ok' && (($r->destino === 'drive' && $r->drive_id) || ($r->destino === 'local' && $r->archivo)))
                         <a class="btn sec chico" href="{{ route('respaldos.descargar', $r) }}">{{ $r->destino === 'drive' ? 'Descargar base' : 'Descargar .zip' }}</a>
+                        <a class="btn peligro chico" href="{{ route('respaldos.restaurar', ['respaldo' => $r->id]) }}">Restaurar</a>
                     @endif
                 </td>
             </tr>
@@ -152,6 +153,22 @@
         @endforelse
         </tbody>
     </table></div>
-    <p class="ayuda">"Descargar base" baja la copia de Drive ya descifrada (.sql.gz), lista para importar con phpMyAdmin. Cómo restaurar todo: ver el LEEME, sección "Copias de seguridad".</p>
+    <p class="ayuda">"Descargar base" baja la copia de Drive ya descifrada (.sql.gz). "Restaurar" vuelve todo el sistema al momento de esa copia
+        (antes guarda automáticamente una copia de cómo está ahora).</p>
+</div>
+
+{{-- ---------- 5. Restaurar ---------- --}}
+<div class="panel">
+    <h2>5. Restaurar</h2>
+    <p>Para volver a una copia del historial usá su botón <b>Restaurar</b>. Para una copia que no está en la lista
+        (por ejemplo, en una instalación nueva) subí el archivo:</p>
+    <div class="acciones">
+        <a class="btn sec" href="{{ route('respaldos.restaurar') }}">Restaurar desde un archivo…</a>
+        @if ($conectado && $tieneClave)
+            <form method="POST" action="{{ route('respaldos.adjuntos') }}" class="inline" data-confirmar="¿Bajar de Drive los archivos adjuntos que falten? Puede tardar unos minutos.">
+                @csrf<button class="btn sec">Recuperar adjuntos desde Drive</button></form>
+        @endif
+    </div>
+    <p class="ayuda">"Recuperar adjuntos desde Drive" baja solo los estudios, recetas y fotos que faltan en el servidor o están dañados. No borra nada.</p>
 </div>
 @endsection

@@ -102,32 +102,37 @@ de `respaldo.sh` (3:17), se borra. El cron no manda correo cuando todo sale bien
 
 A mano, por Terminal: `php artisan club:respaldo --destino=drive` o `--destino=local`.
 
-### Recuperar una sola copia de la base
+### Restaurar desde el sistema
 
-En el historial, botón **Descargar**: baja la copia de Drive ya descifrada (`.sql.gz`), lista para importar
-con phpMyAdmin. Si la copia se hizo con una clave anterior, bajá el `.enc` directamente desde Google Drive y
-descifralo en cualquier PC con PHP (por ejemplo XAMPP):
+Configuración → Copias de seguridad:
+
+- **Historial → Restaurar:** vuelve todo el sistema al momento de esa copia (de Drive o del servidor).
+  Pide escribir RESTAURAR y la contraseña. **Antes de empezar guarda solo una copia de cómo está todo**
+  (aparece en el historial como "antes de restaurar"), así que siempre se puede volver atrás.
+  Si la restauración se corta a la mitad, el sistema vuelve solo al estado anterior.
+- **Restaurar desde un archivo:** para una copia que no está en el historial. Acepta la copia de Drive
+  (`base_…sql.gz.enc`, pide la clave si es distinta de la cargada), la del servidor (`copia_…zip`) o una base `.sql.gz`
+  (incluso las de `respaldo.sh`).
+- **Recuperar adjuntos desde Drive:** baja los estudios, recetas y fotos que faltan o están dañados. No borra nada.
+- Se conservan la conexión con Drive, la clave, los horarios y el historial de copias.
+  Los usuarios y contraseñas vuelven a ser los de la fecha de la copia.
+
+**Descargar** en el historial baja la base de Drive ya descifrada (`.sql.gz`, se importa con phpMyAdmin).
+Sin el sistema, cualquier copia `.enc` se descifra en una PC con PHP (por ejemplo XAMPP):
 ```
 php instalador/descifrar.php base_AAAA-MM-DD_HHMMSS.sql.gz.enc
 ```
-(o en el servidor: `php artisan club:descifrar archivo.enc`). Pide la clave y deja el `.sql.gz` al lado.
 
 ### Desastre: se perdió el servidor completo
 
-1. Instalar el sistema de nuevo (sección 6) con una base vacía, sin correr `club:admin`.
-2. Desde Google Drive (carpeta "Gestión de Clubes – nombre del club" → "Base de datos") bajar la copia más reciente
-   y descifrarla con `descifrar.php` (necesita la clave).
-3. Importar el `.sql.gz` en la base nueva (phpMyAdmin → Importar, o `gunzip < archivo.sql.gz | mysql -u USUARIO -p BASE`).
-4. Entrar al sistema con un usuario de siempre → Configuración → Copias de seguridad → **Conectar Google Drive
-   con la MISMA cuenta** y cargar la clave.
-5. Recuperar los adjuntos (Terminal, en la carpeta del sistema):
-   ```
-   php artisan club:restaurar-adjuntos
-   ```
-   Baja de Drive solo lo que falta, lo descifra y verifica cada archivo. Se puede correr las veces que haga falta.
-
-Con la copia semanal del servidor (.zip): descomprimir, importar `base.sql.gz` y copiar la carpeta `archivos/`
-dentro de `storage/app/private/`.
+1. Instalar el sistema de nuevo (sección 6) y crear un administrador con `php artisan club:admin`.
+2. Desde Google Drive (carpeta "Gestión de Clubes – nombre del club" → "Base de datos") bajar la copia más reciente.
+3. Entrar al sistema → Configuración → Copias de seguridad → **Restaurar desde un archivo**, subir esa copia
+   y escribir la clave. (Si el archivo supera el límite de subida del hosting: descifrarlo con `descifrar.php`
+   e importarlo con phpMyAdmin.)
+4. Volver a entrar con un usuario de la copia → Copias de seguridad → **Conectar Google Drive con la MISMA cuenta**
+   y cargar la clave.
+5. Tocar **Recuperar adjuntos desde Drive** (o por Terminal `php artisan club:restaurar-adjuntos`).
 
 ## 9. Google Drive: configuración de HB Tecnología (una sola vez)
 

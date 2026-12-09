@@ -8,6 +8,7 @@ use App\Services\RespaldoService;
 use App\Support\Respaldo\ClienteDrive;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Throwable;
@@ -176,6 +177,94 @@ class RespaldoController extends Controller
 
             return back()->with('error', $e->getMessage());
         }
+    }
+
+    // ---------- Restaurar ----------
+    public function restaurarForm(Request $request)
+    {
+        $respaldo = $request->filled('respaldo') ? Respaldo::findOrFail($request->integer('respaldo')) : null;
+        abort_if($respaldo && ! $this->restaurable($respaldo), 404, 'Esa copia no se puede restaurar.');
+
+        return view('config.respaldos_restaurar', [
+            'respaldo' => $respaldo,
+            'claveDistinta' => $respaldo && $respaldo->destino === 'drive' && $respaldo->clave_huella && $this->servicio->clave()
+                && $respaldo->clave_huella !== RespaldoService::huella($this->servicio->clave()),
+            'tieneClave' => (bool) $this->servicio->clave(),
+            'driveOk' => $this->servicio->driveConectado(),
+            'maxSubida' => ini_get('upload_max_filesize'),
+        ]);
+    }
+
+    public function restaurar(Request $request)
+    {
+        $request->validate([
+            'respaldo' => ['nullable', 'integer'],
+            'archivo' => ['required_without:respaldo', 'nullable', 'file'],
+            'clave_copia' => ['nullable', 'string', 'max:200'],
+            'confirmar' => ['required', Rule::in(['RESTAURAR'])],
+            'password' => ['required', 'string'],
+        ], [
+            'confirmar.in' => 'Escribí RESTAURAR en mayúsculas para confirmar.',
+            'archivo.required_without' => 'Elegí el archivo de la copia.',
+        ]);
+        if (! Hash::check($request->input('password'), $request->user()->password)) {
+            return back()->withErrors(['password' => 'La contraseña no es correcta.'])->withInput($request->except('password', 'clave_copia'));
+        }
+
+        $respaldo = $request->filled('respaldo') ? Respaldo::findOrFail($request->integer('respaldo')) : null;
+        abort_if($respaldo && ! $this->restaurable($respaldo), 404);
+        $clave = $request->input('clave_copia') ?: null;
+
+        try {
+            // 1) Preparar y verificar la copia (si algo está mal, no se toca nada)
+            if ($respaldo) {
+                [$gz, $dirAdj] = $this->servicio->prepararRestauracion($respaldo, null, $clave);
+                $descripcion = 'la copia del '.$respaldo->created_at->format('d/m/Y H:i').' ('.$respaldo->destinoNombre().')';
+            } else {
+                $archivo = $request->file('archivo');
+                [$gz, $dirAdj] = $this->servicio->prepararRestauracion($archivo->getRealPath(), $archivo->getClientOriginalName(), $clave);
+                $descripcion = 'el archivo '.Str::limit($archivo->getClientOriginalName(), 80);
+            }
+
+            // 2) Copia de seguridad de cómo está todo ahora
+            $previa = $this->servicio->copiaLocal('restauracion', $request->user()->id);
+            if ($previa->estado !== 'ok') {
+                return back()->with('error', 'No se restauró nada: falló la copia previa de seguridad ('.$previa->mensaje.').');
+            }
+
+            // 3) Restaurar
+            $r = $this->servicio->restaurar($gz, $dirAdj, $respaldo?->destino === 'drive' && $request->boolean('adjuntos'), $clave, $request->user()->id, $descripcion, $this->servicio->rutaLocal($previa));
+        } catch (Throwable $e) {
+            report($e);
+
+            return back()->with('error', 'No se pudo restaurar: '.$e->getMessage());
+        }
+
+        // La tabla de sesiones se vació: la sesión actual se vuelve a guardar como nueva
+        $manejador = $request->session()->getHandler();
+        if (method_exists($manejador, 'setExists')) {
+            $manejador->setExists(false);
+        }
+
+        return redirect()->route('respaldos.index')->with('ok', $r->mensaje.' Antes se guardó una copia de cómo estaba todo ('.$previa->archivo.').');
+    }
+
+    public function adjuntosDrive()
+    {
+        try {
+            $clave = $this->servicio->clave() ?? throw new \RuntimeException('Falta cargar la clave de cifrado.');
+            [$b, $ig, $err] = $this->servicio->restaurarAdjuntosDrive($clave);
+        } catch (Throwable $e) {
+            return back()->with('error', $e->getMessage());
+        }
+        $msg = "Adjuntos desde Drive: {$b} recuperados, {$ig} ya estaban bien.";
+
+        return $err ? back()->with('error', $msg." {$err} con error (ver el registro del sistema).") : back()->with('ok', $msg);
+    }
+
+    private function restaurable(Respaldo $r): bool
+    {
+        return $r->estado === 'ok' && (($r->destino === 'drive' && $r->drive_id) || ($r->destino === 'local' && $r->archivo));
     }
 
     /** Comando para la tarea programada (cron) del hosting. */

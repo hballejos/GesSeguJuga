@@ -153,6 +153,9 @@ Route::middleware('auth')->group(function () {
         Route::post('/config/respaldos/google/desconectar', [RespaldoController::class, 'desconectar'])->name('respaldos.desconectar');
         Route::post('/config/respaldos/probar', [RespaldoController::class, 'probar'])->name('respaldos.probar');
         Route::post('/config/respaldos/ahora', [RespaldoController::class, 'ahora'])->name('respaldos.ahora');
+        Route::get('/config/respaldos/restaurar', [RespaldoController::class, 'restaurarForm'])->name('respaldos.restaurar');
+        Route::post('/config/respaldos/restaurar', [RespaldoController::class, 'restaurar'])->name('respaldos.restaurar.hacer');
+        Route::post('/config/respaldos/adjuntos-drive', [RespaldoController::class, 'adjuntosDrive'])->name('respaldos.adjuntos');
         Route::get('/config/respaldos/{respaldo}/descargar', [RespaldoController::class, 'descargar'])->name('respaldos.descargar');
 
         Route::get('/config/importar', [ImportarController::class, 'index'])->name('importar.index');
