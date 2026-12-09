@@ -17,8 +17,19 @@ class JugadorController extends Controller
     public function index(Request $request)
     {
         $q = Jugador::conResumen()
-            ->with(['inscripciones' => fn ($i) => $i->where('activa', true), 'inscripciones.actividad', 'inscripciones.categoria'])
-            ->buscar($request->query('q'));
+            ->with(['inscripciones' => fn ($i) => $i->where('activa', true), 'inscripciones.actividad', 'inscripciones.categoria']);
+        $estado = $this->filtrar($q, $request);
+
+        $jugadores = $q->orderBy('apellido')->orderBy('nombre')->paginate(30)->withQueryString();
+        $actividades = Actividad::with('categorias')->orderBy('nombre')->get();
+
+        return view('jugadores.index', compact('jugadores', 'actividades', 'estado'));
+    }
+
+    /** Aplica los filtros del listado (los mismos para ver y para exportar). Devuelve el estado elegido. */
+    private function filtrar($q, Request $request): string
+    {
+        $q->buscar($request->query('q'));
 
         if ($request->filled('actividad')) {
             $q->whereHas('inscripciones', function ($i) use ($request) {
@@ -41,10 +52,75 @@ class JugadorController extends Controller
             $q->where('estado', $estado);
         }
 
-        $jugadores = $q->orderBy('apellido')->orderBy('nombre')->paginate(30)->withQueryString();
-        $actividades = Actividad::with('categorias')->orderBy('nombre')->get();
+        return $estado;
+    }
 
-        return view('jugadores.index', compact('jugadores', 'actividades', 'estado'));
+    /**
+     * Planilla para la aseguradora: una fila por jugador y actividad, con los filtros del listado.
+     * CSV separado por ";" con BOM UTF-8, para que Excel lo abra directo con acentos.
+     */
+    public function exportar(Request $request)
+    {
+        $q = Jugador::query()->with([
+            'inscripciones' => fn ($i) => $i->where('activa', true), 'inscripciones.actividad', 'inscripciones.categoria',
+            'polizas.aseguradora', 'tutores',
+        ]);
+        $this->filtrar($q, $request);
+
+        $actividadId = $request->query('actividad');
+        $categoriaId = $request->query('categoria');
+        $partes = ['jugadores'];
+        if ($actividadId && ($a = Actividad::find($actividadId))) {
+            $partes[] = \Illuminate\Support\Str::slug($a->nombre);
+        }
+        if ($categoriaId && ($c = \App\Models\Categoria::find($categoriaId))) {
+            $partes[] = \Illuminate\Support\Str::slug($c->nombre);
+        }
+        $partes[] = now()->format('Y-m-d');
+        $nombre = implode('_', $partes).'.csv';
+
+        $titulos = [
+            'Apellido', 'Nombre', 'DNI', 'Fecha de nacimiento', 'Edad', 'Sexo', 'Domicilio', 'Localidad',
+            'Actividad', 'Categoría', 'Aseguradora', 'N° de póliza', 'Vigencia desde', 'Vigencia hasta', 'Seguro',
+            'Tutor', 'Teléfono de contacto', 'Email de contacto', 'Estado',
+        ];
+
+        return response()->streamDownload(function () use ($q, $titulos, $actividadId, $categoriaId) {
+            $salida = fopen('php://output', 'w');
+            fwrite($salida, "\xEF\xBB\xBF");
+            fputcsv($salida, $titulos, ';', '"', '');
+            $q->orderBy('apellido')->orderBy('nombre')->chunk(200, function ($jugadores) use ($salida, $actividadId, $categoriaId) {
+                foreach ($jugadores as $j) {
+                    $poliza = $j->polizas->first(fn ($p) => $p->estaVigente()) ?? $j->polizas->first();
+                    $tutor = $j->contactoCobro();
+                    $inscripciones = $j->inscripciones
+                        ->when($actividadId, fn ($c) => $c->where('actividad_id', (int) $actividadId))
+                        ->when($categoriaId, fn ($c) => $c->where('categoria_id', (int) $categoriaId));
+                    foreach ($inscripciones->isEmpty() ? [null] : $inscripciones as $i) {
+                        fputcsv($salida, array_map([self::class, 'celda'], [
+                            $j->apellido, $j->nombre, $j->dni,
+                            $j->fecha_nacimiento?->format('d/m/Y'), $j->edad(), $j->sexo,
+                            $j->direccion, $j->localidad,
+                            $i?->actividad?->nombre, $i?->categoria?->nombre,
+                            $poliza?->aseguradora?->nombre, $poliza?->numero,
+                            $poliza?->desde?->format('d/m/Y'), $poliza?->hasta?->format('d/m/Y'),
+                            $poliza && $poliza->estaVigente() ? 'Vigente' : 'Sin seguro vigente',
+                            $tutor?->nombre_completo, $tutor?->telefono ?: $j->telefono, $tutor?->email ?: $j->email,
+                            $j->estado === 'baja' ? 'Baja' : 'Activo',
+                        ]), ';', '"', '');
+                    }
+                }
+            });
+            fclose($salida);
+        }, $nombre, ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    /** Evita que Excel interprete un texto como fórmula (=, +, -, @). */
+    private static function celda($v): string
+    {
+        $v = (string) ($v ?? '');
+
+        return preg_match('/^[=+\-@\t\r]/', $v) ? "'".$v : $v;
     }
 
     /** Búsqueda rápida para autocompletar (JSON). */
@@ -149,6 +225,17 @@ class JugadorController extends Controller
             'tieneSeguro' => $jugador->polizas->contains(fn ($p) => $p->estaVigente()),
             'contacto' => $contacto,
             'linkDeuda' => $linkDeuda,
+        ]);
+    }
+
+    /** Ficha del jugador para imprimir o guardar en PDF. */
+    public function ficha(Jugador $jugador)
+    {
+        $jugador->load(['tutores', 'inscripciones.actividad', 'inscripciones.categoria', 'polizas.aseguradora']);
+
+        return view('jugadores.ficha', [
+            'jugador' => $jugador,
+            'poliza' => $jugador->polizas->first(fn ($p) => $p->estaVigente()),
         ]);
     }
 

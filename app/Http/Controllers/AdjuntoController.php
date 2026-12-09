@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Adjunto;
 use App\Models\Atencion;
 use App\Models\GastoSiniestro;
+use App\Models\Pago;
 use App\Models\Siniestro;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -55,6 +56,7 @@ class AdjuntoController extends Controller
             'siniestro' => Siniestro::findOrFail($id),
             'atencion' => Atencion::findOrFail($id),
             'gasto' => GastoSiniestro::findOrFail($id),
+            'pago' => Pago::findOrFail($id),
         };
         $n = self::guardarArchivos($request, $modelo, $request->input('tipo_documento'));
 

@@ -1,0 +1,157 @@
+@extends('layouts.app')
+@section('titulo', 'Copias de seguridad')
+
+@section('contenido')
+<div class="encabezado">
+    <div>
+        <h1>Copias de seguridad</h1>
+        <span class="suave">Copias diarias cifradas en Google Drive y una semanal en el servidor.</span>
+    </div>
+</div>
+
+@if ($estado['alerta'])
+    <div class="alerta aviso">{{ $estado['alerta'] }}</div>
+@elseif ($estado['ultima'])
+    <div class="alerta ok">Última copia en Google Drive: {{ $estado['ultima']->created_at->format('d/m/Y H:i') }} ({{ $estado['ultima']->created_at->diffForHumans() }}).</div>
+@endif
+
+<div class="grilla g2">
+    {{-- ---------- 1. Google Drive ---------- --}}
+    <div class="panel">
+        <h2>1. Google Drive</h2>
+        @if (! $googleConfigurado)
+            <div class="alerta aviso" style="margin:0">
+                La conexión con Google todavía no está habilitada en esta instalación.
+                El proveedor del sistema tiene que cargar <code>GOOGLE_CLIENT_ID</code> y <code>GOOGLE_CLIENT_SECRET</code> en el archivo <code>.env</code>
+                (ver sección 9 del LEEME), con esta dirección autorizada:<br><code style="word-break:break-all">{{ $redirect }}</code>
+            </div>
+        @elseif ($conectado)
+            <p><span class="cartel ok">CONECTADO</span> @if ($email) con <b>{{ $email }}</b> @endif</p>
+            <p class="ayuda">Las copias se guardan en la carpeta <b>"Gestión de Clubes – {{ \App\Support\Marca::nombreClub() }}"</b> de esa cuenta.
+                El sistema solo puede ver los archivos que él mismo creó.</p>
+            <div class="acciones">
+                <form method="POST" action="{{ route('respaldos.probar') }}" class="inline">@csrf<button class="btn sec chico">Probar conexión</button></form>
+                <a class="btn sec chico" href="{{ route('respaldos.google') }}">Conectar otra cuenta</a>
+                <form method="POST" action="{{ route('respaldos.desconectar') }}" class="inline" data-confirmar="¿Desconectar Google Drive? Las copias que ya están en Drive no se borran.">@csrf<button class="btn peligro chico">Desconectar</button></form>
+            </div>
+        @else
+            <p><span class="cartel gris">SIN CONECTAR</span></p>
+            <p>Tocá el botón, elegí la cuenta de Google donde querés guardar las copias y aceptá el permiso.</p>
+            <a class="btn" href="{{ route('respaldos.google') }}">Conectar con Google Drive</a>
+        @endif
+    </div>
+
+    {{-- ---------- 2. Clave de cifrado ---------- --}}
+    <div class="panel">
+        <h2>2. Clave de cifrado</h2>
+        @if ($claveIlegible)
+            <div class="alerta mal">La clave guardada no se puede leer (cambió la configuración del servidor). Cargala de nuevo.</div>
+        @elseif ($tieneClave)
+            <p><span class="cartel ok">CARGADA</span> <span class="suave">el {{ fecha($claveFecha, 'd/m/Y H:i') }}</span></p>
+        @endif
+        <p class="ayuda" style="margin-top:0">Las copias se cifran con esta clave antes de subirlas: en Google nadie puede leerlas.
+            <b>Sin esta clave las copias no se pueden recuperar.</b> Guardala en un gestor de contraseñas y en papel, en un lugar seguro.</p>
+        <details @if (! $tieneClave) open @endif>
+            <summary>{{ $tieneClave ? 'Cambiar la clave' : 'Cargar la clave' }}</summary>
+            <form method="POST" action="{{ route('respaldos.clave') }}">
+                @csrf
+                <div class="campo"><label>Clave (mínimo 12 caracteres)</label><input type="password" name="clave" required minlength="12" autocomplete="new-password"></div>
+                <div class="campo"><label>Repetir la clave</label><input type="password" name="clave_confirmation" required minlength="12" autocomplete="new-password"></div>
+                <label class="check"><input type="checkbox" name="guardada" value="1" required> Guardé la clave en un lugar seguro</label>
+                @if ($tieneClave)<p class="ayuda">Si la cambiás, las copias anteriores se siguen abriendo solo con la clave vieja.</p>@endif
+                <button class="btn chico" style="margin-top:8px">Guardar clave</button>
+            </form>
+        </details>
+    </div>
+</div>
+
+{{-- ---------- 3. Programación ---------- --}}
+<form method="POST" action="{{ route('respaldos.guardar') }}" class="panel">
+    @csrf
+    <h2>3. Cuándo se hacen</h2>
+    <div class="fila">
+        <div class="campo">
+            <label class="check"><input type="checkbox" name="drive_activo" value="1" @checked($valores['drive_activo'] === '1')> Copia diaria en Google Drive</label>
+            <div class="ayuda">Base de datos completa + archivos nuevos o modificados. Se guardan las de los últimos 30 días y una por mes durante un año.</div>
+        </div>
+        <div class="campo"><label>A partir de la hora</label>
+            <select name="hora">
+                @for ($h = 0; $h < 24; $h++)
+                    <option value="{{ $h }}" @selected((int) $valores['hora'] === $h)>{{ str_pad($h, 2, '0', STR_PAD_LEFT) }}:00</option>
+                @endfor
+            </select>
+        </div>
+    </div>
+    <div class="fila">
+        <div class="campo">
+            <label class="check"><input type="checkbox" name="local_activo" value="1" @checked($valores['local_activo'] === '1')> Copia semanal en el servidor</label>
+            <div class="ayuda">Base + archivos en un .zip, para restaurar rápido sin bajar nada.</div>
+        </div>
+        <div class="campo"><label>Día</label>
+            <select name="local_dia">
+                @foreach (['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'] as $i => $dia)
+                    <option value="{{ $i }}" @selected((int) $valores['local_dia'] === $i)>{{ $dia }}</option>
+                @endforeach
+            </select>
+        </div>
+        <div class="campo"><label>Guardar las últimas</label>
+            <select name="local_cantidad">
+                @foreach ([2, 4, 8, 12] as $n)<option value="{{ $n }}" @selected((int) $valores['local_cantidad'] === $n)>{{ $n }} copias</option>@endforeach
+            </select>
+        </div>
+    </div>
+    <button class="btn">Guardar</button>
+
+    <details style="margin-top:14px">
+        <summary>Tarea programada del servidor (se configura una sola vez)</summary>
+        <p>Para que las copias se hagan solas, en el cPanel → <b>Trabajos de cron</b> (Cron Jobs) agregá una tarea con
+            <b>Minuto:</b> <code>*/15</code> y el resto en <code>*</code>, con este comando:</p>
+        <pre class="comando">{{ $cron }}</pre>
+        <p class="ayuda">El sistema revisa cada 15 minutos si corresponde hacer una copia. En "Correo electrónico de cron" poné tu email:
+            solo te va a escribir si una copia falla.</p>
+    </details>
+</form>
+
+{{-- ---------- 4. Historial ---------- --}}
+<div class="panel">
+    <h2>
+        <span>4. Historial</span>
+        <span class="acciones">
+            @if ($conectado && $tieneClave)
+                <form method="POST" action="{{ route('respaldos.ahora') }}" class="inline" data-confirmar="¿Hacer ahora una copia en Google Drive? Puede tardar unos minutos.">
+                    @csrf <input type="hidden" name="destino" value="drive"><button class="btn chico">Copia en Drive ahora</button></form>
+            @endif
+            <form method="POST" action="{{ route('respaldos.ahora') }}" class="inline" data-confirmar="¿Hacer ahora una copia en el servidor?">
+                @csrf <input type="hidden" name="destino" value="local"><button class="btn sec chico">Copia en el servidor ahora</button></form>
+        </span>
+    </h2>
+    <div class="tabla-env"><table>
+        <thead><tr><th>Fecha</th><th>Dónde</th><th>Estado</th><th class="num">Tamaño</th><th>Detalle</th><th></th></tr></thead>
+        <tbody>
+        @forelse ($historial as $r)
+            <tr>
+                <td>{{ $r->created_at->format('d/m/Y H:i') }}<div class="suave">{{ $r->origen === 'programada' ? 'automática' : 'manual'.($r->usuario ? ' · '.$r->usuario->name : '') }}</div></td>
+                <td>{{ $r->destinoNombre() }}</td>
+                <td>
+                    @switch($r->estado)
+                        @case('ok') <span class="cartel ok">OK</span> @break
+                        @case('error') <span class="cartel mal">FALLÓ</span> @break
+                        @default <span class="cartel aviso">EN CURSO</span>
+                    @endswitch
+                </td>
+                <td class="num">{{ $r->tamanoTexto() }}</td>
+                <td style="max-width:420px">{{ $r->mensaje }}</td>
+                <td class="num">
+                    @if ($r->estado === 'ok' && (($r->destino === 'drive' && $r->drive_id) || ($r->destino === 'local' && $r->archivo)))
+                        <a class="btn sec chico" href="{{ route('respaldos.descargar', $r) }}">{{ $r->destino === 'drive' ? 'Descargar base' : 'Descargar .zip' }}</a>
+                    @endif
+                </td>
+            </tr>
+        @empty
+            <tr><td colspan="6" class="suave">Todavía no se hizo ninguna copia.</td></tr>
+        @endforelse
+        </tbody>
+    </table></div>
+    <p class="ayuda">"Descargar base" baja la copia de Drive ya descifrada (.sql.gz), lista para importar con phpMyAdmin. Cómo restaurar todo: ver el LEEME, sección "Copias de seguridad".</p>
+</div>
+@endsection

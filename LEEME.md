@@ -1,4 +1,6 @@
-# GesSeguJuga – Sistema de Jugadores, Cuotas y Seguros
+# Gestión de Clubes (GesSeguJuga)
+
+Gestión de jugadores, cuotas deportivas, caja y seguros. Desarrollado por HB Tecnología.
 
 Hecho en **Laravel 13 + MySQL**. Liviano: no usa Node ni compilación de estilos.
 
@@ -69,3 +71,89 @@ los perfiles Administrador y Administrativo. Usá contraseñas fuertes y hacé c
 periódicas de la base y de `storage/app/private`.
 
 El link del recibo que se manda por WhatsApp es público pero imposible de adivinar (40 caracteres al azar).
+
+## 8. Copias de seguridad
+
+Se configuran desde el sistema: **Configuración → Copias de seguridad** (solo Administrador).
+
+- **Google Drive (diaria, fuera del servidor):** la base completa cifrada todos los días a partir de la hora elegida,
+  y los archivos adjuntos (estudios, recetas, fotos, logo) cifrados de a uno, subiendo solo los nuevos o modificados.
+  En Drive se guardan las últimas 30 copias de la base y además la primera de cada mes durante 12 meses.
+  Las copias de los adjuntos no se borran nunca.
+- **En el servidor (semanal):** un .zip con la base y los adjuntos en `storage/app/private/respaldos/servidor`
+  (se guardan las últimas N, por defecto 4). Se baja desde el historial de la misma pantalla.
+- **Antes de cada actualización** `actualizar.sh` hace además una copia con `respaldo.sh` en `~/respaldos`.
+- **Aviso:** si la última copia en Drive falló o tiene más de dos días, el Administrador lo ve en el Inicio.
+
+### La clave de cifrado
+
+Todo lo que va a Drive está cifrado (AES-256). **Sin la clave no se puede recuperar nada, ni siquiera HB Tecnología.**
+Anotala en papel y guardala fuera del club (y en un gestor de contraseñas). Si se cambia, las copias viejas
+siguen necesitando la clave vieja.
+
+### Tarea programada (una sola vez por instalación)
+
+cPanel → **Tareas Cron** → "Una vez cada 15 minutos" (`*/15 * * * *`), comando:
+```
+cd /home/USUARIO/CARPETA && /opt/alt/php85/usr/bin/php artisan club:respaldo --programado
+```
+La pantalla de Copias de seguridad muestra el comando exacto para esa instalación. Si estaba la tarea vieja
+de `respaldo.sh` (3:17), se borra. El cron no manda correo cuando todo sale bien; solo cuando falla.
+
+A mano, por Terminal: `php artisan club:respaldo --destino=drive` o `--destino=local`.
+
+### Recuperar una sola copia de la base
+
+En el historial, botón **Descargar**: baja la copia de Drive ya descifrada (`.sql.gz`), lista para importar
+con phpMyAdmin. Si la copia se hizo con una clave anterior, bajá el `.enc` directamente desde Google Drive y
+descifralo en cualquier PC con PHP (por ejemplo XAMPP):
+```
+php instalador/descifrar.php base_AAAA-MM-DD_HHMMSS.sql.gz.enc
+```
+(o en el servidor: `php artisan club:descifrar archivo.enc`). Pide la clave y deja el `.sql.gz` al lado.
+
+### Desastre: se perdió el servidor completo
+
+1. Instalar el sistema de nuevo (sección 6) con una base vacía, sin correr `club:admin`.
+2. Desde Google Drive (carpeta "Gestión de Clubes – nombre del club" → "Base de datos") bajar la copia más reciente
+   y descifrarla con `descifrar.php` (necesita la clave).
+3. Importar el `.sql.gz` en la base nueva (phpMyAdmin → Importar, o `gunzip < archivo.sql.gz | mysql -u USUARIO -p BASE`).
+4. Entrar al sistema con un usuario de siempre → Configuración → Copias de seguridad → **Conectar Google Drive
+   con la MISMA cuenta** y cargar la clave.
+5. Recuperar los adjuntos (Terminal, en la carpeta del sistema):
+   ```
+   php artisan club:restaurar-adjuntos
+   ```
+   Baja de Drive solo lo que falta, lo descifra y verifica cada archivo. Se puede correr las veces que haga falta.
+
+Con la copia semanal del servidor (.zip): descomprimir, importar `base.sql.gz` y copiar la carpeta `archivos/`
+dentro de `storage/app/private/`.
+
+## 9. Google Drive: configuración de HB Tecnología (una sola vez)
+
+Para que los clubes puedan conectar su Drive hace falta un "cliente OAuth" de Google. Se crea una sola vez y
+sirve para todas las instalaciones.
+
+1. Entrar a https://console.cloud.google.com con la cuenta de HB → **Crear proyecto** (ej. "Gestion de Clubes").
+2. **APIs y servicios → Biblioteca** → buscar **Google Drive API** → **Habilitar**.
+3. **Google Auth Platform** (antes "Pantalla de consentimiento de OAuth") → **Comenzar**:
+   nombre "Gestión de Clubes", email de asistencia, público **Externo**, email de contacto → Crear.
+4. **Público (Audience)** → **Publicar app** (pasar a "En producción"). Si queda "En prueba", la conexión con
+   Drive se corta sola a los 7 días. Los permisos que pide el sistema (solo los archivos que crea él mismo,
+   y el email) no requieren verificación de Google.
+5. **Clientes → Crear cliente** → tipo **Aplicación web**, nombre "Gestión de Clubes".
+   En **URIs de redireccionamiento autorizados** agregar una por cada instalación:
+   ```
+   https://2840gestsegu.hbtecnologia.com.ar/config/respaldos/google/callback
+   http://localhost/GesSeguJuga/public/config/respaldos/google/callback
+   ```
+   (la URL exacta de cada instalación aparece en la pantalla de Copias de seguridad).
+6. Copiar **ID de cliente** y **Secreto del cliente** (el secreto se ve una sola vez; guardarlo) y ponerlos en el
+   `.env` de cada instalación:
+   ```
+   GOOGLE_CLIENT_ID=xxxxxxxx.apps.googleusercontent.com
+   GOOGLE_CLIENT_SECRET=xxxxxxxx
+   ```
+   y después `php artisan config:clear` (en el servidor, `php artisan optimize`).
+
+Cada club conecta **su propia** cuenta de Google: las copias quedan en el Drive del club, no en el de HB.

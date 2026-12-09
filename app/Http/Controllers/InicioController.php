@@ -38,6 +38,7 @@ class InicioController extends Controller
             'sinDenunciar' => Siniestro::with('jugador')->whereNull('fecha_denuncia')
                 ->whereNotIn('estado', ['reintegrado', 'cerrado'])->orderBy('fecha')->get(),
             'plazoDenuncia' => $plazoDenuncia,
+            'respaldo' => auth()->user()->esAdmin() ? app(\App\Services\RespaldoService::class)->estado() : null,
         ];
 
         return view('inicio', $datos);

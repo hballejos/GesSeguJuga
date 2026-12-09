@@ -1,19 +1,18 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Ingresar · {{ cfg('nombre_club', 'Club') }}</title>
-    <link rel="stylesheet" href="{{ asset('css/app.css') }}?v=1">
-    <link rel="manifest" href="{{ asset('manifest.webmanifest') }}">
-    <meta name="theme-color" content="#16263d">
+    @include('partials.head')
+    <title>Ingresar · {{ \App\Support\Marca::nombreClub() }}</title>
 </head>
-<body>
+<body class="fondo-ingreso">
 <div class="centro">
     <div class="caja-login">
         <div class="panel">
-            <h1>{{ cfg('nombre_club', 'Club') }}</h1>
-            <p class="suave" style="margin-top:0">Control de jugadores, cuotas y seguros</p>
+            <div class="ingreso-marca">
+                <img src="{{ \App\Support\Marca::logoClub() ?? \App\Support\Marca::logoSistema() }}" alt="">
+                <h1>{{ \App\Support\Marca::nombreClub() }}</h1>
+                <p class="suave">{{ \App\Support\Marca::subtitulo() }}</p>
+            </div>
             @include('partials.alertas')
             <form method="POST" action="{{ url('/login') }}">
                 @csrf
@@ -30,6 +29,10 @@
                 </div>
                 <button class="btn" style="width:100%;justify-content:center">Ingresar</button>
             </form>
+        </div>
+        <div class="pie-sistema">
+            <img src="{{ \App\Support\Marca::logoSistema() }}" alt="">
+            {{ \App\Support\Marca::SISTEMA }} · HB Tecnología
         </div>
     </div>
 </div>

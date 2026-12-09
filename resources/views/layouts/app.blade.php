@@ -1,20 +1,19 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>@yield('titulo', 'Inicio') · {{ cfg('nombre_club', 'Club') }}</title>
-    <link rel="stylesheet" href="{{ asset('css/app.css') }}?v=1">
-    <link rel="manifest" href="{{ asset('manifest.webmanifest') }}">
-    <meta name="theme-color" content="#16263d">
-    <link rel="icon" href="{{ asset('img/icono-192.png') }}">
+    @include('partials.head')
+    <title>@yield('titulo', 'Inicio') · {{ \App\Support\Marca::nombreClub() }}</title>
 </head>
 <body>
 <div class="app">
     <aside class="lateral">
         <div class="marca">
-            <div>{{ cfg('nombre_club', 'Club') }}<small>Jugadores y seguros</small></div>
+            <a href="{{ route('inicio') }}" class="marca-club">
+                @if ($logoClub = \App\Support\Marca::logoClub())
+                    <img src="{{ $logoClub }}" alt="" class="marca-logo">
+                @endif
+                <span>{{ \App\Support\Marca::nombreClub() }}<small>{{ \App\Support\Marca::subtitulo() }}</small></span>
+            </a>
             <button type="button" class="menu-movil" aria-label="Menú">☰</button>
         </div>
         @php($r = request()->route()?->getName() ?? '')
@@ -45,6 +44,7 @@
                 <a href="{{ route('caja.categorias') }}" class="{{ $r === 'caja.categorias' ? 'activo' : '' }}">Tipos de ingreso/egreso</a>
                 <a href="{{ route('usuarios.index') }}" class="{{ $r === 'usuarios.index' ? 'activo' : '' }}">Usuarios</a>
                 <a href="{{ route('importar.index') }}" class="{{ $r === 'importar.index' ? 'activo' : '' }}">Importar padrón</a>
+                <a href="{{ route('respaldos.index') }}" class="{{ $r === 'respaldos.index' ? 'activo' : '' }}">Copias de seguridad</a>
                 <a href="{{ route('config.index') }}" class="{{ $r === 'config.index' ? 'activo' : '' }}">Datos del club</a>
             @endadmin
         </nav>
@@ -53,6 +53,10 @@
             <a href="{{ route('mi-clave') }}">Mi contraseña</a> ·
             <form method="POST" action="{{ route('logout') }}" class="inline">@csrf<button type="submit">Salir</button></form>
         </div>
+        <div class="sistema">
+            <img src="{{ \App\Support\Marca::logoSistema() }}" alt="">
+            <span>{{ \App\Support\Marca::SISTEMA }}<small>HB Tecnología</small></span>
+        </div>
     </aside>
 
     <main class="contenido">
@@ -60,7 +64,7 @@
         @yield('contenido')
     </main>
 </div>
-<script src="{{ asset('js/app.js') }}?v=1"></script>
+<script src="{{ asset('js/app.js') }}?v=3"></script>
 @stack('scripts')
 </body>
 </html>

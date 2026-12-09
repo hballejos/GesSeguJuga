@@ -30,6 +30,14 @@
         </table>
         <p><b>Medio:</b> {{ \App\Models\Pago::MEDIOS[$pago->medio] ?? $pago->medio }}
             @if ($pago->referencia) · <b>Referencia:</b> {{ $pago->referencia }} @endif</p>
+
+        <h3 style="margin-top:14px">Comprobante</h3>
+        @include('partials.adjuntos', ['adjuntos' => $pago->adjuntos])
+        <details @if ($pago->medio === 'transferencia' && $pago->adjuntos->isEmpty()) open @endif>
+            <summary>+ Adjuntar comprobante</summary>
+            @include('partials.subir', ['tipo' => 'pago', 'id' => $pago->id, 'tipoDefecto' => 'Comprobante de transferencia'])
+        </details>
+        <p class="ayuda">El comprobante es interno: no se muestra en el recibo que se manda por WhatsApp.</p>
     </div>
 
     <div class="panel">

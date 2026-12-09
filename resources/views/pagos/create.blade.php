@@ -14,7 +14,7 @@
     <div class="alerta ok">No tiene cuotas pendientes. Si necesitás cobrar algo extra (matrícula, etc.), agregalo como cargo manual desde la
         <a href="{{ route('jugadores.show', $jugador) }}">ficha del jugador</a>.</div>
 @else
-<form method="POST" action="{{ route('pagos.store', $jugador) }}" id="form-cobro">
+<form method="POST" action="{{ route('pagos.store', $jugador) }}" id="form-cobro" enctype="multipart/form-data">
     @csrf
     <div class="panel">
         <h2><span>Cuotas pendientes</span> <button type="button" class="btn sec chico" id="pagar-todo">Pagar todo</button></h2>
@@ -52,7 +52,10 @@
             </div>
             <div class="campo" id="campo-referencia"><label>N° de operación / referencia *</label>
                 <input type="text" name="referencia" value="{{ old('referencia') }}" placeholder="Ej.: comprobante 123456 – cuenta de la madre">
-                <div class="ayuda">Para poder controlarla contra el extracto del banco.</div></div>
+                <div class="ayuda">Para poder controlarla contra el extracto del banco.</div>
+                <label style="margin-top:10px">Comprobante de la transferencia</label>
+                <input type="file" name="archivos[]" accept="image/*,.pdf" multiple>
+                <div class="ayuda">Captura o PDF del comprobante (opcional). Se puede agregar después desde el recibo.</div></div>
             <div class="campo"><label>Fecha</label><input type="date" name="fecha" value="{{ old('fecha', now()->format('Y-m-d')) }}" max="{{ now()->format('Y-m-d') }}" required></div>
         </div>
         <button class="btn" style="font-size:16px">Registrar cobro y generar recibo</button>

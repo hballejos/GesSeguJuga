@@ -19,7 +19,10 @@
     <p><button class="btn" onclick="window.print()">Imprimir / guardar como PDF</button></p>
 @endif
 
-<h1>{{ cfg('nombre_club', 'Club') }} – Legajo de siniestro deportivo</h1>
+<div style="display:flex;align-items:center;gap:12px">
+    @if (empty($paraZip) && ($logoClub = \App\Support\Marca::logoClub()))<img src="{{ $logoClub }}" alt="" style="width:60px;height:60px;object-fit:contain">@endif
+    <h1>{{ \App\Support\Marca::nombreClub() }} – Legajo de siniestro deportivo</h1>
+</div>
 <div class="suave">Generado el {{ now()->format('d/m/Y H:i') }}</div>
 
 <h2>Jugador</h2>

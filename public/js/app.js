@@ -76,6 +76,58 @@ document.addEventListener('DOMContentLoaded', function () {
     verRef(); recalcular();
   }
 
+  // Datos del club: mostrar los selectores de color solo con "Colores propios"
+  var propios = document.querySelector('[data-colores-propios]');
+  if (propios) {
+    var verPropios = function () {
+      var el = document.querySelector('input[name="paleta"]:checked');
+      propios.style.display = (el && el.value === 'propia') ? '' : 'none';
+    };
+    document.querySelectorAll('input[name="paleta"]').forEach(function (r) { r.addEventListener('change', verPropios); });
+    verPropios();
+  }
+
+  // Foto del jugador con la cámara (PC o celular): <button data-camara="url para subir">
+  document.querySelectorAll('[data-camara]').forEach(function (boton) {
+    boton.addEventListener('click', function () {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        alert('Este navegador no permite usar la cámara. Usá "Subir foto".'); return;
+      }
+      var token = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+      var fondo = document.createElement('div'); fondo.className = 'camara-fondo';
+      fondo.innerHTML = '<div class="camara-caja"><h3>Sacar foto</h3><video autoplay playsinline muted></video><canvas hidden></canvas>' +
+        '<div class="acciones"><button type="button" class="btn" data-a="sacar">Sacar foto</button>' +
+        '<button type="button" class="btn" data-a="usar" hidden>Usar esta foto</button>' +
+        '<button type="button" class="btn sec" data-a="otra" hidden>Sacar otra</button>' +
+        '<button type="button" class="btn sec" data-a="cerrar">Cancelar</button></div>' +
+        '<p class="ayuda" data-a="msg">Mirá a la cámara y tocá "Sacar foto".</p></div>';
+      document.body.appendChild(fondo);
+      var video = fondo.querySelector('video'), canvas = fondo.querySelector('canvas'), flujo = null;
+      var b = function (n) { return fondo.querySelector('[data-a="' + n + '"]'); };
+      var cerrar = function () { if (flujo) flujo.getTracks().forEach(function (t) { t.stop(); }); fondo.remove(); };
+      navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false })
+        .then(function (s) { flujo = s; video.srcObject = s; })
+        .catch(function () { b('msg').textContent = 'No se pudo abrir la cámara. Revisá que el navegador tenga permiso para usarla.'; b('sacar').hidden = true; });
+      b('cerrar').onclick = cerrar;
+      b('sacar').onclick = function () {
+        canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+        canvas.getContext('2d').drawImage(video, 0, 0);
+        video.hidden = true; canvas.hidden = false; b('sacar').hidden = true; b('usar').hidden = false; b('otra').hidden = false;
+      };
+      b('otra').onclick = function () { video.hidden = false; canvas.hidden = true; b('sacar').hidden = false; b('usar').hidden = true; b('otra').hidden = true; };
+      b('usar').onclick = function () {
+        b('usar').disabled = true; b('msg').textContent = 'Guardando…';
+        canvas.toBlob(function (blob) {
+          var datos = new FormData(); datos.append('foto', blob, 'camara.jpg');
+          fetch(boton.getAttribute('data-camara'), { method: 'POST', body: datos, headers: { 'X-CSRF-TOKEN': token, 'Accept': 'application/json' } })
+            .then(function (r) { if (!r.ok) throw r; return r.json(); })
+            .then(function () { cerrar(); location.reload(); })
+            .catch(function () { b('usar').disabled = false; b('msg').textContent = 'No se pudo guardar la foto. Probá de nuevo.'; });
+        }, 'image/jpeg', 0.9);
+      };
+    });
+  });
+
   // Caja: categorías según ingreso/egreso
   var tipoMov = document.querySelector('select[name="tipo"][data-filtra-categorias]');
   if (tipoMov) {

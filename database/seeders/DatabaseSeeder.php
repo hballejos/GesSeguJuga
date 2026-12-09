@@ -32,6 +32,8 @@ class DatabaseSeeder extends Seeder
             'mensaje_deuda' => "Hola {tutor}! Te recordamos que {jugador} tiene un saldo pendiente de {monto} ({cuotas}). Cualquier consulta estamos a disposición.",
             'dias_aviso_poliza' => '30',
             'dias_plazo_denuncia' => '5',
+            'subtitulo' => \App\Support\Marca::SUBTITULO,
+            'paleta' => 'azul',
         ];
         foreach ($defaults as $clave => $valor) {
             Configuracion::firstOrCreate(['clave' => $clave], ['valor' => $valor]);

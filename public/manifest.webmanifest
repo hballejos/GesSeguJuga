@@ -1,12 +1,12 @@
 {
-  "name": "Consulta de jugadores",
-  "short_name": "Jugadores",
+  "name": "Gestión de Clubes",
+  "short_name": "Gestión Clubes",
   "description": "Consultar por DNI si el jugador tiene seguro y si debe cuota",
   "start_url": "./consulta",
   "scope": "./",
   "display": "standalone",
   "background_color": "#f4f6f8",
-  "theme_color": "#16263d",
+  "theme_color": "#13294b",
   "lang": "es",
   "icons": [
     { "src": "img/icono-192.png", "sizes": "192x192", "type": "image/png" },

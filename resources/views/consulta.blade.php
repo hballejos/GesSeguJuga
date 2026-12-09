@@ -1,19 +1,16 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Consulta · {{ cfg('nombre_club', 'Club') }}</title>
-    <link rel="stylesheet" href="{{ asset('css/app.css') }}?v=1">
-    <link rel="manifest" href="{{ asset('manifest.webmanifest') }}">
-    <meta name="theme-color" content="#16263d">
-    <link rel="apple-touch-icon" href="{{ asset('img/icono-192.png') }}">
-    <meta name="apple-mobile-web-app-capable" content="yes">
+    @include('partials.head')
+    <title>Consulta · {{ \App\Support\Marca::nombreClub() }}</title>
 </head>
 <body>
 <div class="movil">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
-        <div><b>{{ cfg('nombre_club', 'Club') }}</b><br><small class="suave">Consulta de jugadores</small></div>
+        <div class="consulta-marca">
+            @if ($logoClub = \App\Support\Marca::logoClub())<img src="{{ $logoClub }}" alt="">@endif
+            <div><b>{{ \App\Support\Marca::nombreClub() }}</b><br><small class="suave">Consulta de jugadores</small></div>
+        </div>
         <div class="acciones">
             @unless (auth()->user()->esConsulta())
                 <a class="btn sec chico" href="{{ route('inicio') }}">Sistema</a>
@@ -33,8 +30,15 @@
             <div class="alerta mal">No hay ningún jugador con DNI {{ $dni }}.</div>
         @else
             <div class="panel">
-                <h2 style="font-size:20px;margin-bottom:2px">{{ $jugador->apellido }}, {{ $jugador->nombre }}</h2>
-                <div class="suave">DNI {{ $jugador->dni }}@if ($jugador->edad() !== null) · {{ $jugador->edad() }} años @endif</div>
+                <div class="jugador-cabecera">
+                    @if ($jugador->fotoUrl())
+                        <div class="foto-jugador"><img src="{{ $jugador->fotoUrl() }}" alt="Foto de {{ $jugador->nombre_completo }}"></div>
+                    @endif
+                    <div>
+                        <h2 style="font-size:20px;margin-bottom:2px">{{ $jugador->apellido }}, {{ $jugador->nombre }}</h2>
+                        <div class="suave">DNI {{ $jugador->dni }}@if ($jugador->edad() !== null) · {{ $jugador->edad() }} años @endif</div>
+                    </div>
+                </div>
                 @if ($jugador->estado === 'baja')
                     <div class="alerta aviso" style="margin-top:8px">Jugador dado de BAJA</div>
                 @endif

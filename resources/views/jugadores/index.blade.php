@@ -4,7 +4,10 @@
 @section('contenido')
 <div class="encabezado">
     <div><h1>Jugadores</h1><span class="suave">{{ $jugadores->total() }} resultado(s)</span></div>
-    <div class="acciones"><a class="btn" href="{{ route('jugadores.create') }}">Nuevo jugador</a></div>
+    <div class="acciones">
+        <a class="btn sec" href="{{ route('jugadores.exportar', request()->query()) }}" title="Descarga los jugadores del filtro actual, con los datos que pide la aseguradora">Exportar para el seguro (Excel)</a>
+        <a class="btn" href="{{ route('jugadores.create') }}">Nuevo jugador</a>
+    </div>
 </div>
 
 <form method="GET" class="panel filtros">

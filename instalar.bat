@@ -1,10 +1,10 @@
 @echo off
 setlocal EnableExtensions
-title Instalador GesSeguJuga
+title Instalador Gestion de Clubes
 cd /d "%~dp0"
 
 echo ============================================================
-echo   Instalador - Sistema de Jugadores, Cuotas y Seguros
+echo   Instalador - Gestion de Clubes
 echo ============================================================
 echo.
 

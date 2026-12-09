@@ -8,7 +8,7 @@
 *{box-sizing:border-box}
 html,body{margin:0}
 body{font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--fondo);color:var(--texto)}
-a{color:var(--primario);text-decoration:none}
+a{color:var(--enlace,var(--primario));text-decoration:none}
 a:hover{text-decoration:underline}
 h1{font-size:22px;margin:0 0 4px}
 h2{font-size:17px;margin:0 0 12px}
@@ -18,16 +18,22 @@ hr{border:0;border-top:1px solid var(--borde);margin:16px 0}
 
 /* ---------- Estructura ---------- */
 .app{display:flex;min-height:100vh}
-.lateral{width:230px;background:#16263d;color:#cfd8e3;flex-shrink:0;display:flex;flex-direction:column}
-.lateral .marca{padding:18px 16px;font-weight:700;color:#fff;font-size:16px;border-bottom:1px solid rgba(255,255,255,.08)}
-.lateral .marca small{display:block;font-weight:400;color:#8fa3bb;font-size:12px}
+.lateral{width:240px;background:var(--lateral,#13294b);color:var(--lateral-texto,#dce3ec);flex-shrink:0;display:flex;flex-direction:column}
+.lateral .marca{padding:16px;font-weight:700;color:inherit;font-size:16px;border-bottom:1px solid color-mix(in srgb,currentColor 14%,transparent)}
+.lateral .marca small{display:block;font-weight:400;opacity:.75;font-size:11.5px;line-height:1.3;margin-top:2px}
+.marca-club{display:flex;align-items:center;gap:10px;color:inherit}
+.marca-club:hover{text-decoration:none}
+.marca-logo{width:44px;height:44px;object-fit:contain;border-radius:8px;background:#fff;padding:3px;flex-shrink:0}
 .lateral nav{padding:8px 0;flex:1;overflow-y:auto}
-.lateral nav a{display:block;padding:8px 16px;color:#cfd8e3;border-left:3px solid transparent}
-.lateral nav a:hover{background:rgba(255,255,255,.05);text-decoration:none;color:#fff}
-.lateral nav a.activo{background:rgba(255,255,255,.08);border-left-color:#5aa0ff;color:#fff}
-.lateral nav .titulo{padding:14px 16px 4px;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#7f93ab}
-.lateral .usuario{padding:12px 16px;border-top:1px solid rgba(255,255,255,.08);font-size:13px}
-.lateral .usuario button{background:none;border:0;color:#8fbaff;padding:0;cursor:pointer;font:inherit}
+.lateral nav a{display:block;padding:8px 16px;color:inherit;opacity:.88;border-left:3px solid transparent}
+.lateral nav a:hover{background:color-mix(in srgb,currentColor 9%,transparent);text-decoration:none;opacity:1}
+.lateral nav a.activo{background:color-mix(in srgb,currentColor 12%,transparent);border-left-color:var(--lateral-acento,#8fb8f0);opacity:1;font-weight:600}
+.lateral nav .titulo{padding:14px 16px 4px;font-size:11px;text-transform:uppercase;letter-spacing:.06em;opacity:.6}
+.lateral .usuario{padding:12px 16px;border-top:1px solid color-mix(in srgb,currentColor 14%,transparent);font-size:13px}
+.lateral .usuario a,.lateral .usuario button{background:none;border:0;color:var(--lateral-enlace,#8fb8f0);padding:0;cursor:pointer;font:inherit}
+.lateral .sistema{display:flex;align-items:center;gap:8px;padding:10px 16px 14px;font-size:12px;opacity:.7}
+.lateral .sistema img{width:26px;height:26px;background:#fff;border-radius:50%;padding:2px}
+.lateral .sistema small{display:block;font-size:10.5px}
 .contenido{flex:1;min-width:0;padding:22px 26px 60px}
 .encabezado{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:18px}
 .menu-movil{display:none}
@@ -35,10 +41,12 @@ hr{border:0;border-top:1px solid var(--borde);margin:16px 0}
 @media (max-width:860px){
   .app{display:block}
   .lateral{width:auto;position:sticky;top:0;z-index:20}
-  .lateral nav,.lateral .usuario{display:none}
+  .lateral nav,.lateral .usuario,.lateral .sistema{display:none}
   .lateral.abierto nav,.lateral.abierto .usuario{display:block}
+  .lateral.abierto .sistema{display:flex}
+  .marca-logo{width:36px;height:36px}
   .lateral .marca{display:flex;justify-content:space-between;align-items:center}
-  .menu-movil{display:inline-block;background:none;border:1px solid #4b6080;color:#fff;border-radius:6px;padding:4px 10px;font-size:16px}
+  .menu-movil{display:inline-block;background:none;border:1px solid currentColor;color:inherit;border-radius:6px;padding:4px 10px;font-size:16px;opacity:.85}
   .contenido{padding:16px 12px 60px}
 }
 
@@ -85,9 +93,9 @@ fieldset{border:1px solid var(--borde);border-radius:var(--radio);padding:12px 1
 legend{font-weight:700;padding:0 6px}
 
 /* ---------- Botones ---------- */
-.btn,button.btn{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:6px;border:1px solid var(--primario);background:var(--primario);color:#fff;font:inherit;font-weight:600;cursor:pointer;white-space:nowrap;text-decoration:none}
-.btn:hover{background:var(--primario-osc);text-decoration:none}
-.btn.sec{background:#fff;color:var(--primario)}
+.btn,button.btn{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:6px;border:1px solid var(--primario);background:var(--primario);color:var(--primario-texto,#fff);font:inherit;font-weight:600;cursor:pointer;white-space:nowrap;text-decoration:none}
+.btn:hover{background:var(--primario-osc);border-color:var(--primario-osc);text-decoration:none}
+.btn.sec{background:#fff;color:var(--enlace,var(--primario));border-color:var(--enlace,var(--primario))}
 .btn.sec:hover{background:#f0f5ff}
 .btn.peligro{background:#fff;color:var(--mal);border-color:#e3a3a0}
 .btn.peligro:hover{background:var(--mal-fondo)}
@@ -103,7 +111,7 @@ form.inline{display:inline}
 .cartel.mal{background:var(--mal-fondo);color:var(--mal)}
 .cartel.aviso{background:var(--aviso-fondo);color:var(--aviso)}
 .cartel.gris{background:var(--gris-fondo);color:var(--suave)}
-.cartel.azul{background:#e8f0fe;color:var(--primario)}
+.cartel.azul{background:color-mix(in srgb,var(--enlace,#1f5fbf) 12%,#fff);color:var(--enlace,var(--primario))}
 .seguro-grande{display:block;text-align:center;padding:14px;border-radius:var(--radio);font-size:18px;font-weight:800;letter-spacing:.02em}
 .seguro-grande.ok{background:var(--ok);color:#fff}
 .seguro-grande.mal{background:var(--mal);color:#fff}
@@ -116,7 +124,7 @@ form.inline{display:inline}
 .alerta ul{margin:6px 0 0;padding-left:18px}
 
 details{border:1px solid var(--borde);border-radius:6px;padding:0 10px;margin:6px 0;background:#fcfdfe}
-details>summary{cursor:pointer;padding:8px 0;font-weight:600;color:var(--primario)}
+details>summary{cursor:pointer;padding:8px 0;font-weight:600;color:var(--enlace,var(--primario))}
 details[open]{padding-bottom:10px}
 
 .dato{margin-bottom:8px}
@@ -130,7 +138,7 @@ details[open]{padding-bottom:10px}
 /* ---------- Paginación (vista pagination::default) ---------- */
 .pagination{display:flex;gap:4px;list-style:none;padding:0;margin:14px 0;flex-wrap:wrap}
 .pagination li>a,.pagination li>span{display:block;padding:5px 10px;border:1px solid var(--borde);border-radius:6px;background:#fff}
-.pagination li.active>span{background:var(--primario);color:#fff;border-color:var(--primario)}
+.pagination li.active>span{background:var(--primario);color:var(--primario-texto,#fff);border-color:var(--primario)}
 .pagination li.disabled>span{color:#aab4bf}
 
 /* ---------- Login / móvil ---------- */
@@ -140,6 +148,40 @@ details[open]{padding-bottom:10px}
 .movil .buscador{display:flex;gap:8px}
 .movil .buscador input{font-size:20px;padding:12px}
 .movil .buscador button{font-size:16px;padding:0 18px}
+
+/* ---------- Marca: ingreso, configuración, consulta ---------- */
+.fondo-ingreso{background:linear-gradient(180deg,var(--lateral,#13294b) 0,var(--lateral,#13294b) 230px,var(--fondo) 230px)}
+.ingreso-marca{text-align:center;margin-bottom:14px}
+.ingreso-marca img{width:96px;height:96px;object-fit:contain}
+.ingreso-marca h1{margin-top:6px}
+.ingreso-marca p{margin:2px 0 0}
+.pie-sistema{display:flex;align-items:center;justify-content:center;gap:8px;color:var(--suave);font-size:12px;margin-top:6px}
+.pie-sistema img{width:24px;height:24px}
+.consulta-marca{display:flex;align-items:center;gap:10px}
+.consulta-marca img{width:42px;height:42px;object-fit:contain}
+.logo-config{display:flex;gap:14px;align-items:flex-start}
+.logo-muestra{width:96px;height:96px;border:1px dashed #c5ced8;border-radius:8px;display:flex;align-items:center;justify-content:center;background:#fff;flex-shrink:0}
+.logo-muestra img{max-width:88px;max-height:88px;object-fit:contain}
+.paletas{display:flex;flex-wrap:wrap;gap:10px}
+.paleta{display:flex;flex-direction:column;align-items:center;gap:6px;font-weight:600;font-size:12px;cursor:pointer;padding:8px 10px;border:2px solid var(--borde);border-radius:8px;background:#fff;min-width:96px}
+.paleta input{position:absolute;opacity:0;pointer-events:none}
+.paleta:has(input:checked){border-color:var(--primario);box-shadow:0 0 0 2px color-mix(in srgb,var(--primario) 25%,transparent)}
+.paleta-muestra{display:flex;width:64px;height:28px;border-radius:6px;overflow:hidden;border:1px solid rgba(0,0,0,.12)}
+.paleta-muestra span{flex:1}
+input[type=color]{width:72px;height:38px;padding:2px;border:1px solid #c5ced8;border-radius:6px;background:#fff;cursor:pointer}
+
+/* ---------- Foto del jugador y cámara ---------- */
+.jugador-cabecera{display:flex;gap:14px;align-items:flex-start}
+.foto-jugador{width:92px;height:110px;border-radius:8px;overflow:hidden;background:var(--gris-fondo);border:1px solid var(--borde);display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:28px;font-weight:700;color:var(--suave)}
+.foto-jugador img{width:100%;height:100%;object-fit:cover}
+.camara-fondo{position:fixed;inset:0;background:rgba(10,15,25,.7);z-index:100;display:flex;align-items:center;justify-content:center;padding:16px}
+.camara-caja{background:#fff;border-radius:10px;padding:16px;max-width:520px;width:100%;text-align:center}
+.camara-caja video,.camara-caja canvas{width:100%;max-height:60vh;border-radius:8px;background:#000;object-fit:contain}
+.camara-caja .acciones{justify-content:center;margin-top:12px}
+
+/* ---------- Copias de seguridad ---------- */
+pre.comando{background:#1f2933;color:#e6edf3;padding:10px 12px;border-radius:6px;white-space:pre-wrap;word-break:break-all;font-size:12.5px}
+code{background:var(--gris-fondo);padding:1px 5px;border-radius:4px;font-size:12.5px}
 
 /* ---------- Impresión ---------- */
 @media print{

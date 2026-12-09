@@ -3,7 +3,15 @@
 
 @section('contenido')
 <div class="encabezado">
-    <div>
+    <div class="jugador-cabecera">
+        <div class="foto-jugador" id="foto-jugador">
+            @if ($jugador->fotoUrl())
+                <img src="{{ $jugador->fotoUrl() }}" alt="Foto de {{ $jugador->nombre_completo }}">
+            @else
+                <span>{{ mb_substr($jugador->nombre, 0, 1) }}{{ mb_substr($jugador->apellido, 0, 1) }}</span>
+            @endif
+        </div>
+        <div>
         <h1>{{ $jugador->apellido }}, {{ $jugador->nombre }}</h1>
         <span class="suave">DNI {{ $jugador->dni }}
             @if ($jugador->fecha_nacimiento) · {{ fecha($jugador->fecha_nacimiento) }} ({{ $jugador->edad() }} años) @endif
@@ -19,10 +27,29 @@
             @if ($jugador->exento) <span class="cartel azul">EXENTO DE CUOTA</span> @endif
             @if ((float) $jugador->descuento_pct > 0) <span class="cartel azul">{{ rtrim(rtrim(number_format($jugador->descuento_pct, 2, ',', ''), '0'), ',') }}% descuento</span> @endif
         </div>
+        <div class="acciones" style="margin-top:8px">
+            <form method="POST" action="{{ route('jugadores.foto.guardar', $jugador) }}" enctype="multipart/form-data" class="inline" id="form-foto">
+                @csrf
+                <label class="btn sec chico" style="margin:0">
+                    {{ $jugador->foto ? 'Cambiar foto' : 'Subir foto' }}
+                    <input type="file" name="foto" accept="image/*" capture="user" hidden onchange="this.form.submit()">
+                </label>
+            </form>
+            <button type="button" class="btn sec chico" data-camara="{{ route('jugadores.foto.guardar', $jugador) }}">Sacar foto con la cámara</button>
+            @admin
+                @if ($jugador->foto)
+                    <form method="POST" action="{{ route('jugadores.foto.quitar', $jugador) }}" class="inline" data-confirmar="¿Quitar la foto del jugador?">
+                        @csrf @method('DELETE') <button class="btn peligro chico">Quitar foto</button>
+                    </form>
+                @endif
+            @endadmin
+        </div>
+        </div>
     </div>
     <div class="acciones">
         <a class="btn" href="{{ route('pagos.create', $jugador) }}">Cobrar</a>
         <a class="btn sec" href="{{ route('jugadores.edit', $jugador) }}">Editar datos</a>
+        <a class="btn sec" href="{{ route('jugadores.ficha', $jugador) }}" target="_blank">Ficha para imprimir</a>
         <a class="btn sec" href="{{ route('siniestros.create', ['jugador' => $jugador->id]) }}">Cargar siniestro</a>
         @admin
             <form method="POST" action="{{ route('jugadores.destroy', $jugador) }}" class="inline" data-confirmar="¿Eliminar definitivamente a este jugador? (si tiene recibos no se puede: dalo de baja)">

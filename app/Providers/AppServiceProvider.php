@@ -35,6 +35,7 @@ class AppServiceProvider extends ServiceProvider
             'siniestro' => \App\Models\Siniestro::class,
             'atencion' => \App\Models\Atencion::class,
             'gasto' => \App\Models\GastoSiniestro::class,
+            'pago' => \App\Models\Pago::class,
         ]);
 
         // Permisos

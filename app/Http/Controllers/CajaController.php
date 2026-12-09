@@ -21,7 +21,7 @@ class CajaController extends Controller
             ->when($request->filled('tipo'), fn ($q) => $q->where('tipo', $request->query('tipo')))
             ->when($request->filled('categoria'), fn ($q) => $q->where('caja_categoria_id', $request->query('categoria')));
 
-        $movimientos = (clone $base)->with(['categoria', 'jugador', 'usuario', 'pago'])
+        $movimientos = (clone $base)->with(['categoria', 'jugador', 'usuario', 'pago.adjuntos'])
             ->orderByDesc('fecha')->orderByDesc('id')->paginate(100)->withQueryString();
 
         // Totales del período por medio de pago (sin anulados)

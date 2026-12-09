@@ -62,6 +62,12 @@ class Jugador extends Model
         return trim($this->apellido.', '.$this->nombre);
     }
 
+    /** URL de la foto (con versión para que el navegador no muestre una vieja), o null. */
+    public function fotoUrl(): ?string
+    {
+        return $this->foto ? route('jugadores.foto', ['jugador' => $this->id, 'v' => substr(md5($this->foto), 0, 8)]) : null;
+    }
+
     public function edad(): ?int
     {
         return $this->fecha_nacimiento ? (int) $this->fecha_nacimiento->age : null;

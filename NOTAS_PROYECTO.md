@@ -1,6 +1,6 @@
-# GesSeguJuga – Notas del proyecto
+# Gestión de Clubes (GesSeguJuga) – Notas del proyecto
 
-Última actualización: 4 de diciembre de 2026.
+Última actualización: 9 de diciembre de 2026.
 
 ## Estado
 
@@ -11,6 +11,25 @@
   actividad/edad/categoría, cobro en efectivo o transferencia con recibo y WhatsApp, deudores, caja con
   cierre de efectivo, siniestros (atenciones con profesional y hora, adjuntos, gastos fuera de caja,
   legajo PDF/ZIP), profesionales, usuarios con 3 perfiles, consulta por DNI para celular, importación de padrón.
+
+## Actualización del 9/12/2026 (documento ACTUALIZACIONES)
+
+Hecho:
+- Nombre del sistema: **Gestión de Clubes**, con logo de HB (ícono de la app, pestaña del navegador, pie de pantalla).
+- Datos del club: logo del club, paletas de colores (o colores propios), subtítulo "Gestión de Jugadores y Cuotas Deportivas", email y CUIT.
+- Recibo con el logo del club en el encabezado y como marca de agua.
+- Cobro por transferencia: se adjunta el comprobante (al cobrar o después, desde el recibo). Visible en Recibos y Caja.
+- Jugadores → "Exportar para el seguro": planilla por actividad/categoría con los datos que pide la aseguradora.
+- Foto del jugador (subir o sacar con la cámara) y ficha imprimible con firmas.
+- **Copias de seguridad dentro del sistema** (Configuración → Copias de seguridad): Google Drive diaria y cifrada
+  (AES-256, clave del club), adjuntos incrementales, retención 30 diarias + 12 mensuales; copia semanal en el
+  servidor; historial, descarga descifrada, aviso en el Inicio. Cron cada 15 min `club:respaldo --programado`.
+  Recuperación: `instalador/descifrar.php`, `club:descifrar`, `club:restaurar-adjuntos` (ver LEEME 8 y 9).
+
+Pendiente:
+- Error 503 en siniestros con perfil administrativo: esperando los registros del servidor.
+- Ingreso con huella en el celular: con `laravel/passkeys` (paquete oficial de Laravel, versión 0.x). Entrega aparte.
+- Crear el cliente OAuth de Google (LEEME sección 9) y cargar GOOGLE_CLIENT_ID/SECRET en el .env del servidor.
 
 ## Decisiones tomadas
 
@@ -39,4 +58,4 @@ Objetivo: que cada club que use el sistema tenga su propia identidad, sin tocar 
 4. Actualizar la guardería a Laravel 13 / PHP 8.5: revisar Laravel-Excel (3.1) con PHP 8.5;
    dompdf ya es compatible desde la 3.1.2 y Filament 5 funciona con Laravel 13.
 5. Normalizar Composer al PHP de XAMPP y sacar `C:\php82` del PATH, una vez actualizada la guardería.
-6. Backups automáticos: base de datos + `storage/app/private` (adjuntos).
+6. (HECHO) Copias: módulo en el sistema (Drive + servidor). `respaldo.sh` queda solo para antes de cada actualización.

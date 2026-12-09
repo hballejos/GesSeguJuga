@@ -1,0 +1,192 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Configuracion;
+use App\Models\Respaldo;
+use App\Services\RespaldoService;
+use App\Support\Respaldo\ClienteDrive;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Throwable;
+
+/** Configuración → Copias de seguridad (solo administrador). */
+class RespaldoController extends Controller
+{
+    public function __construct(private RespaldoService $servicio)
+    {
+    }
+
+    public function index()
+    {
+        return view('config.respaldos', [
+            'googleConfigurado' => $this->servicio->googleConfigurado(),
+            'conectado' => $this->servicio->driveConectado(),
+            'email' => cfg('google_email'),
+            'tieneClave' => (bool) $this->servicio->clave(),
+            'claveFecha' => cfg('respaldo_clave_fecha'),
+            'claveIlegible' => cfg('respaldo_clave') && ! $this->servicio->clave(),
+            'valores' => [
+                'drive_activo' => cfg('respaldo_drive_activo', '0'),
+                'hora' => cfg('respaldo_hora', '3'),
+                'local_activo' => cfg('respaldo_local_activo', '0'),
+                'local_dia' => cfg('respaldo_local_dia', '0'),
+                'local_cantidad' => cfg('respaldo_local_cantidad', '4'),
+            ],
+            'historial' => Respaldo::with('usuario')->latest('id')->limit(40)->get(),
+            'estado' => $this->servicio->estado(),
+            'cron' => $this->comandoCron(),
+            'redirect' => route('respaldos.google.callback'),
+        ]);
+    }
+
+    public function guardar(Request $request)
+    {
+        $d = $request->validate([
+            'hora' => ['required', 'integer', 'min:0', 'max:23'],
+            'local_dia' => ['required', 'integer', 'min:0', 'max:6'],
+            'local_cantidad' => ['required', 'integer', 'min:1', 'max:12'],
+        ]);
+        $driveActivo = $request->boolean('drive_activo');
+        if ($driveActivo && (! $this->servicio->driveConectado() || ! $this->servicio->clave())) {
+            return back()->with('error', 'Para activar las copias en Drive primero conectá Google Drive y cargá la clave de cifrado.');
+        }
+        Configuracion::guardar('respaldo_drive_activo', $driveActivo ? '1' : '0');
+        Configuracion::guardar('respaldo_local_activo', $request->boolean('local_activo') ? '1' : '0');
+        Configuracion::guardar('respaldo_hora', (string) $d['hora']);
+        Configuracion::guardar('respaldo_local_dia', (string) $d['local_dia']);
+        Configuracion::guardar('respaldo_local_cantidad', (string) $d['local_cantidad']);
+
+        return back()->with('ok', 'Programación guardada.');
+    }
+
+    public function guardarClave(Request $request)
+    {
+        $request->validate([
+            'clave' => ['required', 'string', 'min:12', 'max:200', 'confirmed'],
+            'guardada' => ['accepted'],
+        ], [
+            'clave.min' => 'La clave tiene que tener al menos 12 caracteres.',
+            'clave.confirmed' => 'Las dos claves no coinciden.',
+            'guardada.accepted' => 'Confirmá que guardaste la clave en un lugar seguro.',
+        ]);
+        $habia = (bool) $this->servicio->clave();
+        $this->servicio->guardarClave($request->input('clave'));
+
+        return back()->with('ok', $habia
+            ? 'Clave cambiada. Las copias nuevas usan esta clave; las anteriores se siguen abriendo solo con la clave vieja.'
+            : 'Clave guardada.');
+    }
+
+    public function conectar(Request $request)
+    {
+        abort_unless($this->servicio->googleConfigurado(), 404);
+        $estado = Str::random(40);
+        $request->session()->put('google_estado', $estado);
+
+        return redirect()->away(ClienteDrive::urlAutorizacion(config('respaldos.google.client_id'), route('respaldos.google.callback'), $estado));
+    }
+
+    public function callback(Request $request)
+    {
+        $esperado = $request->session()->pull('google_estado');
+        if ($request->filled('error')) {
+            return redirect()->route('respaldos.index')->with('error', 'No se conectó Google Drive: se canceló el permiso.');
+        }
+        if (! $esperado || ! hash_equals($esperado, (string) $request->query('state'))) {
+            return redirect()->route('respaldos.index')->with('error', 'La conexión con Google venció. Probá de nuevo.');
+        }
+        try {
+            $r = ClienteDrive::canjearCodigo(
+                config('respaldos.google.client_id'), config('respaldos.google.client_secret'),
+                (string) $request->query('code'), route('respaldos.google.callback'),
+            );
+        } catch (Throwable $e) {
+            return redirect()->route('respaldos.index')->with('error', $e->getMessage());
+        }
+        $cuentaAnterior = cfg('google_email');
+        Configuracion::guardar('google_token', Crypt::encryptString($r['refresh_token']));
+        Configuracion::guardar('google_email', $r['email'] ?? '');
+        if ($cuentaAnterior !== ($r['email'] ?? '')) {
+            foreach (['google_carpeta_raiz', 'google_carpeta_base', 'google_carpeta_adjuntos'] as $k) {
+                Configuracion::guardar($k, '');
+            }
+        }
+
+        return redirect()->route('respaldos.index')->with('ok', 'Google Drive conectado'.($r['email'] ? ' con '.$r['email'] : '').'.');
+    }
+
+    public function desconectar()
+    {
+        // Se guardan la cuenta y las carpetas: si se vuelve a conectar la misma cuenta, sigue usando las mismas
+        Configuracion::guardar('google_token', '');
+        Configuracion::guardar('respaldo_drive_activo', '0');
+
+        return back()->with('ok', 'Google Drive desconectado. Las copias que ya están en Drive no se borraron.');
+    }
+
+    public function probar()
+    {
+        try {
+            $d = $this->servicio->cliente();
+            $c = $this->servicio->carpetas($d);
+            $n = count($d->listar($c['base']));
+
+            return back()->with('ok', "Conexión correcta. Hay {$n} copia(s) de la base en Drive.");
+        } catch (Throwable $e) {
+            return back()->with('error', 'Falló la prueba: '.$e->getMessage());
+        }
+    }
+
+    public function ahora(Request $request)
+    {
+        $request->validate(['destino' => ['required', Rule::in(['drive', 'local'])]]);
+        try {
+            $r = $request->input('destino') === 'drive'
+                ? $this->servicio->copiaDrive('manual', $request->user()->id)
+                : $this->servicio->copiaLocal('manual', $request->user()->id);
+        } catch (Throwable $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return $r->estado === 'ok'
+            ? back()->with('ok', 'Copia hecha. '.$r->mensaje)
+            : back()->with('error', 'La copia falló: '.$r->mensaje);
+    }
+
+    public function descargar(Respaldo $respaldo)
+    {
+        try {
+            if ($respaldo->destino === 'local') {
+                $ruta = $this->servicio->rutaLocal($respaldo);
+                abort_unless($ruta, 404, 'La copia ya no está en el servidor.');
+
+                return response()->download($ruta);
+            }
+            abort_unless($respaldo->drive_id, 404, 'La copia ya no está en Drive.');
+            $ruta = $this->servicio->descargarDescifrada($respaldo);
+
+            return response()->download($ruta)->deleteFileAfterSend(true);
+        } catch (Throwable $e) {
+            if ($e instanceof \Symfony\Component\HttpKernel\Exception\HttpExceptionInterface) {
+                throw $e;
+            }
+
+            return back()->with('error', $e->getMessage());
+        }
+    }
+
+    /** Comando para la tarea programada (cron) del hosting. */
+    private function comandoCron(): string
+    {
+        $php = PHP_BINARY;
+        if (preg_match('/(lsphp|php-cgi|php-fpm|httpd|apache)/i', basename($php))) {
+            $candidato = dirname($php).'/php';
+            $php = is_file($candidato) ? $candidato : 'php';
+        }
+
+        return 'cd '.base_path().' && '.$php.' artisan club:respaldo --programado';
+    }
+}

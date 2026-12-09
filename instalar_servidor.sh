@@ -37,7 +37,7 @@ else
     case "$DBP" in *\'*) echo "!! La contrasena no puede tener comillas simples ('). Cambiala en cPanel y volve a correr."; exit 1;; esac
     umask 077
     cat > .env <<EOF
-APP_NAME="Club - Jugadores y Seguros"
+APP_NAME="Gestión de Clubes"
 APP_ENV=production
 APP_KEY=
 APP_DEBUG=false
@@ -73,6 +73,10 @@ BROADCAST_CONNECTION=log
 FILESYSTEM_DISK=local
 QUEUE_CONNECTION=sync
 CACHE_STORE=database
+
+# Copias de seguridad en Google Drive (los carga el proveedor del sistema)
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
 EOF
     umask 022
     "$PHP" artisan key:generate --force || exit 1

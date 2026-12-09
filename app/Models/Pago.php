@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 class Pago extends Model
 {
@@ -43,6 +44,12 @@ class Pago extends Model
     public function movimiento(): HasOne
     {
         return $this->hasOne(CajaMovimiento::class);
+    }
+
+    /** Comprobante de la transferencia u otros archivos del cobro. */
+    public function adjuntos(): MorphMany
+    {
+        return $this->morphMany(Adjunto::class, 'adjuntable')->orderBy('id');
     }
 
     public function numeroFormateado(): string

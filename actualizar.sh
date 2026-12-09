@@ -22,25 +22,13 @@ trap '"$PHP" artisan up >/dev/null 2>&1' EXIT
 echo "== 1/6 Poniendo el sitio en mantenimiento"
 "$PHP" artisan down --retry=60 >/dev/null 2>&1
 
-echo "== 2/6 Copia de seguridad de la base"
-mkdir -p "$HOME/respaldos"
-eval "$("$PHP" -r '
-require "vendor/autoload.php";
-$e = Dotenv\Dotenv::createArrayBacked(getcwd())->load();
-foreach (["DB_HOST","DB_PORT","DB_DATABASE","DB_USERNAME","DB_PASSWORD"] as $k) {
-    echo $k, "=", escapeshellarg($e[$k] ?? ""), "\n";
-}')"
-ARCHIVO="$HOME/respaldos/gessegujuga_$(date +%Y-%m-%d_%H%M).sql.gz"
-if MYSQL_PWD="$DB_PASSWORD" mysqldump -h "${DB_HOST:-localhost}" -P "${DB_PORT:-3306}" -u "$DB_USERNAME" \
-        --single-transaction --routines "$DB_DATABASE" | gzip > "$ARCHIVO" && [ -s "$ARCHIVO" ] \
-        && gzip -t "$ARCHIVO"; then
-    echo "Copia guardada: $ARCHIVO"
-    ls -1t "$HOME"/respaldos/gessegujuga_*.sql.gz 2>/dev/null | tail -n +31 | xargs -r rm -f   # deja las ultimas 30
-else
+echo "== 2/6 Copia de seguridad (base y adjuntos)"
+if ! bash "$HOME/gessegujuga/respaldo.sh"; then
     echo "!! FALLO LA COPIA DE SEGURIDAD. No se actualiza nada."
-    rm -f "$ARCHIVO"
     exit 1
 fi
+ARCHIVO="$(ls -1t "$HOME"/respaldos/gessegujuga_*.sql.gz 2>/dev/null | head -n 1)"
+echo "Copia guardada: $ARCHIVO"
 
 echo "== 3/6 Bajando el codigo nuevo"
 if ! git pull --ff-only; then

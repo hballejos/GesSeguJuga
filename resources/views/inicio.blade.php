@@ -14,6 +14,10 @@
     </div>
 </div>
 
+@if ($respaldo && $respaldo['alerta'])
+    <div class="alerta aviso">{{ $respaldo['alerta'] }} <a href="{{ route('respaldos.index') }}">Ver copias de seguridad</a></div>
+@endif
+
 @unless ($cuotasMesGeneradas)
     <div class="alerta aviso">
         Todavía no se generaron las cuotas de <b>{{ periodo_texto($periodoActual) }}</b>.

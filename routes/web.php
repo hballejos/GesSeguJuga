@@ -8,10 +8,13 @@ use App\Http\Controllers\CajaController;
 use App\Http\Controllers\ConfiguracionController;
 use App\Http\Controllers\ConsultaController;
 use App\Http\Controllers\CuotaController;
+use App\Http\Controllers\FotoJugadorController;
 use App\Http\Controllers\InicioController;
 use App\Http\Controllers\ImportarController;
 use App\Http\Controllers\JugadorController;
+use App\Http\Controllers\MarcaController;
 use App\Http\Controllers\PagoController;
+use App\Http\Controllers\RespaldoController;
 use App\Http\Controllers\ProfesionalController;
 use App\Http\Controllers\SiniestroController;
 use App\Http\Controllers\TarifaController;
@@ -23,11 +26,13 @@ Route::get('/login', [AuthController::class, 'form'])->name('login')->middleware
 Route::post('/login', [AuthController::class, 'login'])->middleware(['guest', 'throttle:10,1']);
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 Route::get('/recibo/{token}', [PagoController::class, 'publico'])->name('recibo.publico')->where('token', '[A-Za-z0-9]{32,40}');
+Route::get('/marca/logo', [MarcaController::class, 'logo'])->name('marca.logo');
 
 Route::middleware('auth')->group(function () {
 
     // ---------- Todos los perfiles (incluido "consulta") ----------
     Route::get('/consulta', [ConsultaController::class, 'index'])->name('consulta')->middleware('rol:admin,administrativo,consulta');
+    Route::get('/jugadores/{jugador}/foto', [FotoJugadorController::class, 'ver'])->name('jugadores.foto')->middleware('rol:admin,administrativo,consulta');
     Route::get('/mi-clave', [UsuarioController::class, 'miClave'])->name('mi-clave');
     Route::post('/mi-clave', [UsuarioController::class, 'guardarMiClave']);
 
@@ -38,11 +43,14 @@ Route::middleware('auth')->group(function () {
         // Jugadores
         Route::get('/jugadores', [JugadorController::class, 'index'])->name('jugadores.index');
         Route::get('/jugadores/nuevo', [JugadorController::class, 'create'])->name('jugadores.create');
+        Route::get('/jugadores/exportar', [JugadorController::class, 'exportar'])->name('jugadores.exportar');
         Route::post('/jugadores', [JugadorController::class, 'store'])->name('jugadores.store');
         Route::get('/jugadores/{jugador}', [JugadorController::class, 'show'])->name('jugadores.show');
         Route::get('/jugadores/{jugador}/editar', [JugadorController::class, 'edit'])->name('jugadores.edit');
         Route::put('/jugadores/{jugador}', [JugadorController::class, 'update'])->name('jugadores.update');
         Route::get('/jugadores-buscar', [JugadorController::class, 'buscar'])->name('jugadores.buscar');
+        Route::post('/jugadores/{jugador}/foto', [FotoJugadorController::class, 'guardar'])->name('jugadores.foto.guardar');
+        Route::get('/jugadores/{jugador}/ficha', [JugadorController::class, 'ficha'])->name('jugadores.ficha');
         // Tutores
         Route::post('/jugadores/{jugador}/tutores', [JugadorController::class, 'agregarTutor'])->name('jugadores.tutores.store');
         Route::put('/jugadores/{jugador}/tutores/{tutor}', [JugadorController::class, 'actualizarTutor'])->name('jugadores.tutores.update');
@@ -82,7 +90,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/siniestros/{siniestro}/atenciones', [SiniestroController::class, 'agregarAtencion'])->name('siniestros.atenciones.store');
         Route::put('/atenciones/{atencion}', [SiniestroController::class, 'actualizarAtencion'])->name('atenciones.update');
         Route::post('/siniestros/{siniestro}/gastos', [SiniestroController::class, 'agregarGasto'])->name('siniestros.gastos.store');
-        Route::post('/adjuntos/{tipo}/{id}', [AdjuntoController::class, 'store'])->name('adjuntos.store')->where('tipo', 'siniestro|atencion|gasto');
+        Route::post('/adjuntos/{tipo}/{id}', [AdjuntoController::class, 'store'])->name('adjuntos.store')->where('tipo', 'siniestro|atencion|gasto|pago');
         Route::get('/adjuntos/{adjunto}', [AdjuntoController::class, 'ver'])->name('adjuntos.ver');
 
         // Profesionales (médicos, kinesiólogos...)
@@ -95,6 +103,7 @@ Route::middleware('auth')->group(function () {
     // ---------- Solo Admin: configuración y eliminaciones ----------
     Route::middleware('rol:admin')->group(function () {
         Route::delete('/jugadores/{jugador}', [JugadorController::class, 'destroy'])->name('jugadores.destroy');
+        Route::delete('/jugadores/{jugador}/foto', [FotoJugadorController::class, 'quitar'])->name('jugadores.foto.quitar');
         Route::delete('/inscripciones/{inscripcion}', [JugadorController::class, 'eliminarInscripcion'])->name('inscripciones.destroy');
         Route::delete('/polizas/{poliza}', [JugadorController::class, 'eliminarPoliza'])->name('polizas.destroy');
         Route::delete('/cuotas/{cuota}', [CuotaController::class, 'destroy'])->name('cuotas.destroy');
@@ -134,6 +143,17 @@ Route::middleware('auth')->group(function () {
 
         Route::get('/config/general', [ConfiguracionController::class, 'index'])->name('config.index');
         Route::post('/config/general', [ConfiguracionController::class, 'guardar'])->name('config.guardar');
+        Route::delete('/config/general/logo', [ConfiguracionController::class, 'quitarLogo'])->name('config.quitar-logo');
+
+        Route::get('/config/respaldos', [RespaldoController::class, 'index'])->name('respaldos.index');
+        Route::post('/config/respaldos', [RespaldoController::class, 'guardar'])->name('respaldos.guardar');
+        Route::post('/config/respaldos/clave', [RespaldoController::class, 'guardarClave'])->name('respaldos.clave');
+        Route::get('/config/respaldos/google', [RespaldoController::class, 'conectar'])->name('respaldos.google');
+        Route::get('/config/respaldos/google/callback', [RespaldoController::class, 'callback'])->name('respaldos.google.callback');
+        Route::post('/config/respaldos/google/desconectar', [RespaldoController::class, 'desconectar'])->name('respaldos.desconectar');
+        Route::post('/config/respaldos/probar', [RespaldoController::class, 'probar'])->name('respaldos.probar');
+        Route::post('/config/respaldos/ahora', [RespaldoController::class, 'ahora'])->name('respaldos.ahora');
+        Route::get('/config/respaldos/{respaldo}/descargar', [RespaldoController::class, 'descargar'])->name('respaldos.descargar');
 
         Route::get('/config/importar', [ImportarController::class, 'index'])->name('importar.index');
         Route::get('/config/importar/plantilla.csv', [ImportarController::class, 'plantilla'])->name('importar.plantilla');

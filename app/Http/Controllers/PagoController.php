@@ -47,11 +47,14 @@ class PagoController extends Controller
             'medio' => ['required', Rule::in(array_keys(Pago::MEDIOS))],
             'referencia' => ['nullable', 'required_if:medio,transferencia', 'string', 'max:120'],
             'fecha' => ['required', 'date', 'before_or_equal:today'],
+            'archivos' => ['nullable', 'array', 'max:3'],
+            'archivos.*' => AdjuntoController::REGLAS_ARCHIVO,
         ], [
             'referencia.required_if' => 'Para transferencias cargá el número de operación o una referencia.',
         ]);
 
         $pago = $cobros->cobrar($jugador, $d['importes'], $d['medio'], $d['fecha'], $d['referencia'] ?? null, $request->user()->id);
+        AdjuntoController::guardarArchivos($request, $pago, 'Comprobante de transferencia');
 
         return redirect()->route('pagos.show', $pago)->with('ok', 'Cobro registrado. Recibo N° '.$pago->numeroFormateado().'.');
     }
@@ -61,7 +64,7 @@ class PagoController extends Controller
         $desde = $request->query('desde', now()->startOfMonth()->toDateString());
         $hasta = $request->query('hasta', now()->toDateString());
 
-        $pagos = Pago::with(['jugador', 'usuario'])
+        $pagos = Pago::with(['jugador', 'usuario'])->withCount('adjuntos')
             ->whereBetween('fecha', [$desde, $hasta])
             ->when($request->filled('medio'), fn ($q) => $q->where('medio', $request->query('medio')))
             ->when($request->filled('q'), fn ($q) => $q->whereHas('jugador', fn ($j) => $j->buscar($request->query('q'))))
@@ -72,7 +75,7 @@ class PagoController extends Controller
 
     public function show(Pago $pago)
     {
-        $pago->load(['jugador.tutores', 'cuotas', 'usuario']);
+        $pago->load(['jugador.tutores', 'cuotas', 'usuario', 'adjuntos']);
 
         return view('pagos.show', compact('pago'));
     }

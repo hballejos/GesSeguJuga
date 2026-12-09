@@ -91,6 +91,9 @@
                 <td>
                     @if ($m->pago)
                         <a href="{{ route('pagos.show', $m->pago) }}">{{ $m->descripcion }}</a>
+                        @foreach ($m->pago->adjuntos as $a)
+                            <a href="{{ route('adjuntos.ver', $a) }}" target="_blank" title="Ver comprobante">📎</a>
+                        @endforeach
                     @else
                         {{ $m->descripcion }}
                     @endif

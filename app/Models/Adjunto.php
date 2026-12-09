@@ -12,7 +12,7 @@ class Adjunto extends Model
 
     public const TIPOS = [
         'Ficha del partido', 'Receta', 'Radiografía', 'Resonancia', 'Ecografía', 'Historia clínica',
-        'Certificado médico', 'Factura / comprobante', 'Denuncia al seguro', 'Foto', 'Otro',
+        'Certificado médico', 'Factura / comprobante', 'Comprobante de transferencia', 'Denuncia al seguro', 'Foto', 'Otro',
     ];
 
     protected $fillable = ['adjuntable_type', 'adjuntable_id', 'tipo_documento', 'nombre_original', 'ruta', 'mime', 'tamano', 'user_id'];

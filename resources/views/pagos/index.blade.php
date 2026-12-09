@@ -24,7 +24,7 @@
                 <td>{{ fecha($p->fecha) }}</td>
                 <td>{{ $p->jugador->nombre_completo }}</td>
                 <td>{{ \App\Models\Pago::MEDIOS[$p->medio] ?? $p->medio }}</td>
-                <td>{{ $p->referencia }}</td>
+                <td>{{ $p->referencia }} @if ($p->adjuntos_count) <a href="{{ route('pagos.show', $p) }}" title="Tiene comprobante adjunto">📎</a> @elseif ($p->medio === 'transferencia') <span class="cartel aviso">sin comprobante</span> @endif</td>
                 <td class="num">{{ pesos($p->monto) }}</td>
                 <td>{{ $p->usuario?->name }}</td>
             </tr>
