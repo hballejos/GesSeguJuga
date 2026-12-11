@@ -5,8 +5,9 @@
 <div class="encabezado">
     <div><h1>Jugadores</h1><span class="suave">{{ $jugadores->total() }} resultado(s)</span></div>
     <div class="acciones">
-        <a class="btn sec" href="{{ route('jugadores.exportar', request()->query()) }}" title="Descarga los jugadores del filtro actual, con los datos que pide la aseguradora">Exportar para el seguro (Excel)</a>
-        <a class="btn" href="{{ route('jugadores.create') }}">Nuevo jugador</a>
+        <a class="btn sec" href="{{ route('jugadores.ficha-alta') }}" target="_blank" title="Ficha en blanco para que completen los padres o tutores">Ficha de alta para imprimir</a>
+        @can('jugadores.exportar')<a class="btn sec" href="{{ route('jugadores.exportar', request()->query()) }}" title="Descarga los jugadores del filtro actual">Exportar (Excel)</a>@endcan
+        @can('jugadores.editar')<a class="btn" href="{{ route('jugadores.create') }}">Nuevo jugador</a>@endcan
     </div>
 </div>
 
@@ -41,6 +42,8 @@
             <option value="">Todos</option>
             <option value="con" @selected(request('seguro') === 'con')>Con seguro</option>
             <option value="sin" @selected(request('seguro') === 'sin')>Sin seguro</option>
+            <option value="falta" @selected(request('seguro') === 'falta')>Con alta pendiente</option>
+            <option value="baja" @selected(request('seguro') === 'baja')>Seguro dado de baja</option>
         </select>
     </div>
     <div>
@@ -80,7 +83,7 @@
                         <div>{{ $i->descripcion() }}</div>
                     @endforeach
                 </td>
-                <td>@include('partials.seguro', ['tiene' => $j->polizas_vigentes > 0])</td>
+                <td>@include('partials.seguro', ['s' => $j->resumenSeguro()])</td>
                 <td class="num">
                     @if ($j->deuda > 0)
                         <span style="color:var(--mal);font-weight:700">{{ pesos($j->deuda) }}</span>
@@ -88,7 +91,7 @@
                         <span class="suave">al día</span>
                     @endif
                 </td>
-                <td class="num"><a class="btn sec chico" href="{{ route('pagos.create', $j) }}">Cobrar</a></td>
+                <td class="num">@can('cuotas.cobrar')<a class="btn sec chico" href="{{ route('pagos.create', $j) }}">Cobrar</a>@endcan</td>
             </tr>
         @empty
             <tr><td colspan="6" class="suave">No hay jugadores con esos filtros.</td></tr>

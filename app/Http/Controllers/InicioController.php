@@ -6,6 +6,7 @@ use App\Models\CajaMovimiento;
 use App\Models\Cuota;
 use App\Models\Jugador;
 use App\Models\Poliza;
+use App\Services\SegurosService;
 use App\Models\Siniestro;
 use Illuminate\Support\Facades\DB;
 
@@ -22,11 +23,11 @@ class InicioController extends Controller
 
         $datos = [
             'jugadoresActivos' => (clone $activos)->count(),
-            'sinSeguro' => (clone $activos)->whereDoesntHave('polizas', fn ($q) => $q->vigentes())->count(),
-            'polizasPorVencer' => Poliza::with('jugador', 'aseguradora')
-                ->whereBetween('hasta', [$hoy, now()->addDays($diasAviso)->toDateString()])
-                ->whereHas('jugador', fn ($q) => $q->where('estado', 'activo'))
-                ->orderBy('hasta')->limit(15)->get(),
+            'sinSeguro' => (clone $activos)->conSeguro('sin')->count(),
+            'seguros' => app(SegurosService::class)->contadores(),
+            'polizasPorVencer' => Poliza::with('aseguradora')->where('activa', true)
+                ->whereBetween('vigencia_hasta', [$hoy, now()->addDays($diasAviso)->toDateString()])
+                ->orderBy('vigencia_hasta')->get(),
             'deudaTotal' => (float) Cuota::sum(DB::raw('monto - pagado')),
             'deudores' => Cuota::whereColumn('pagado', '<', 'monto')->distinct('jugador_id')->count('jugador_id'),
             'cuotasMesGeneradas' => Cuota::where('periodo', $periodoActual)->exists(),
@@ -38,7 +39,7 @@ class InicioController extends Controller
             'sinDenunciar' => Siniestro::with('jugador')->whereNull('fecha_denuncia')
                 ->whereNotIn('estado', ['reintegrado', 'cerrado'])->orderBy('fecha')->get(),
             'plazoDenuncia' => $plazoDenuncia,
-            'respaldo' => auth()->user()->esAdmin() ? app(\App\Services\RespaldoService::class)->estado() : null,
+            'respaldo' => auth()->user()->can('config.respaldos') ? app(\App\Services\RespaldoService::class)->estado() : null,
         ];
 
         return view('inicio', $datos);

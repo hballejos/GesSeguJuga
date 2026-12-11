@@ -8,7 +8,7 @@
 <div class="app">
     <aside class="lateral">
         <div class="marca">
-            <a href="{{ route('inicio') }}" class="marca-club">
+            <a href="{{ auth()->user()->paginaInicial() }}" class="marca-club">
                 @if ($logoClub = \App\Support\Marca::logoClub())
                     <img src="{{ $logoClub }}" alt="" class="marca-logo">
                 @endif
@@ -18,35 +18,38 @@
         </div>
         @php($r = request()->route()?->getName() ?? '')
         <nav>
-            <a href="{{ route('inicio') }}" class="{{ $r === 'inicio' ? 'activo' : '' }}">Inicio</a>
-            <a href="{{ route('jugadores.index') }}" class="{{ str_starts_with($r, 'jugadores') ? 'activo' : '' }}">Jugadores</a>
-            <a href="{{ route('consulta') }}" class="{{ $r === 'consulta' ? 'activo' : '' }}">Consulta por DNI</a>
+            @can('inicio.ver')<a href="{{ route('inicio') }}" class="{{ $r === 'inicio' ? 'activo' : '' }}">Inicio</a>@endcan
+            @can('jugadores.ver')<a href="{{ route('jugadores.index') }}" class="{{ str_starts_with($r, 'jugadores') ? 'activo' : '' }}">Jugadores</a>@endcan
+            @can('consulta.dni')<a href="{{ route('consulta') }}" class="{{ $r === 'consulta' ? 'activo' : '' }}">Consulta por DNI</a>@endcan
 
-            <div class="titulo">Cuotas</div>
-            <a href="{{ route('pagos.buscar') }}" class="{{ in_array($r, ['pagos.buscar', 'pagos.create']) ? 'activo' : '' }}">Cobrar cuota</a>
-            <a href="{{ route('cuotas.index') }}" class="{{ $r === 'cuotas.index' ? 'activo' : '' }}">Cuotas del mes</a>
-            <a href="{{ route('cuotas.deudores') }}" class="{{ $r === 'cuotas.deudores' ? 'activo' : '' }}">Deudores</a>
-            <a href="{{ route('pagos.index') }}" class="{{ in_array($r, ['pagos.index', 'pagos.show']) ? 'activo' : '' }}">Recibos</a>
-
-            <div class="titulo">Caja</div>
-            <a href="{{ route('caja.index') }}" class="{{ $r === 'caja.index' ? 'activo' : '' }}">Movimientos</a>
-            <a href="{{ route('caja.cierres') }}" class="{{ $r === 'caja.cierres' ? 'activo' : '' }}">Cierre de caja</a>
-
-            <div class="titulo">Seguros</div>
-            <a href="{{ route('siniestros.index') }}" class="{{ str_starts_with($r, 'siniestros') ? 'activo' : '' }}">Siniestros</a>
-            <a href="{{ route('profesionales.index') }}" class="{{ $r === 'profesionales.index' ? 'activo' : '' }}">Profesionales</a>
-
-            @admin
-                <div class="titulo">Configuración</div>
-                <a href="{{ route('actividades.index') }}" class="{{ $r === 'actividades.index' ? 'activo' : '' }}">Actividades y categorías</a>
-                <a href="{{ route('tarifas.index') }}" class="{{ $r === 'tarifas.index' ? 'activo' : '' }}">Valores de cuota</a>
-                <a href="{{ route('aseguradoras.index') }}" class="{{ $r === 'aseguradoras.index' ? 'activo' : '' }}">Aseguradoras</a>
-                <a href="{{ route('caja.categorias') }}" class="{{ $r === 'caja.categorias' ? 'activo' : '' }}">Tipos de ingreso/egreso</a>
-                <a href="{{ route('usuarios.index') }}" class="{{ $r === 'usuarios.index' ? 'activo' : '' }}">Usuarios</a>
-                <a href="{{ route('importar.index') }}" class="{{ $r === 'importar.index' ? 'activo' : '' }}">Importar padrón</a>
-                <a href="{{ route('respaldos.index') }}" class="{{ $r === 'respaldos.index' ? 'activo' : '' }}">Copias de seguridad</a>
-                <a href="{{ route('config.index') }}" class="{{ $r === 'config.index' ? 'activo' : '' }}">Datos del club</a>
-            @endadmin
+            @include('partials.menu-grupo', ['id' => 'cuotas', 'titulo' => 'Cuotas', 'items' => [
+                ['Cobrar cuota', 'pagos.buscar', ['pagos.buscar', 'pagos.create'], 'cuotas.cobrar'],
+                ['Cuotas del mes', 'cuotas.index', null, 'cuotas.ver'],
+                ['Deudores', 'cuotas.deudores', null, 'cuotas.ver'],
+                ['Recibos', 'pagos.index', ['pagos.index', 'pagos.show'], 'cuotas.ver'],
+            ]])
+            @include('partials.menu-grupo', ['id' => 'caja', 'titulo' => 'Caja', 'items' => [
+                ['Movimientos', 'caja.index', null, 'caja.ver'],
+                ['Cierre de caja', 'caja.cierres', null, 'caja.ver'],
+            ]])
+            @include('partials.menu-grupo', ['id' => 'seguros', 'titulo' => 'Seguros', 'items' => [
+                ['Altas y bajas', 'seguros.index', ['seguros.index', 'seguros.listado'], 'seguros.ver'],
+                ['Siniestros', 'siniestros.index', 'siniestros.', 'siniestros.ver'],
+                ['Profesionales', 'profesionales.index', null, 'siniestros.ver|profesionales.gestionar'],
+            ]])
+            @include('partials.menu-grupo', ['id' => 'informes', 'titulo' => 'Informes', 'items' => [
+                ['Todos los informes', 'informes.index', 'informes.', 'informes.ver'],
+            ]])
+            @include('partials.menu-grupo', ['id' => 'config', 'titulo' => 'Configuración', 'items' => [
+                ['Actividades y categorías', 'actividades.index', null, 'config.actividades'],
+                ['Valores de cuota', 'tarifas.index', null, 'config.tarifas'],
+                ['Aseguradoras y pólizas', 'aseguradoras.index', null, 'config.aseguradoras'],
+                ['Tipos de ingreso/egreso', 'caja.categorias', null, 'config.caja'],
+                ['Usuarios y perfiles', 'usuarios.index', null, 'config.usuarios'],
+                ['Importar padrón', 'importar.index', null, 'config.importar'],
+                ['Copias de seguridad', 'respaldos.index', 'respaldos.', 'config.respaldos'],
+                ['Datos del club', 'config.index', null, 'config.club'],
+            ]])
         </nav>
         <div class="usuario">
             {{ auth()->user()->name }} <small>({{ auth()->user()->rolNombre() }})</small><br>
@@ -64,7 +67,7 @@
         @yield('contenido')
     </main>
 </div>
-<script src="{{ asset('js/app.js') }}?v=3"></script>
+<script src="{{ asset('js/app.js') }}?v=4"></script>
 @stack('scripts')
 </body>
 </html>

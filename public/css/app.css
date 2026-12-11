@@ -190,3 +190,39 @@ code{background:var(--gris-fondo);padding:1px 5px;border-radius:4px;font-size:12
   .contenido{padding:0}
   .panel{box-shadow:none;border:0;padding:0}
 }
+
+/* ---------- Seguros ---------- */
+.checks{display:flex;flex-wrap:wrap;gap:4px 16px}
+.poliza-caja{border:1px solid var(--borde);border-radius:8px;padding:10px 12px;margin-bottom:10px}
+.poliza-caja.inactiva{opacity:.65}
+.poliza-cab{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.pestanas{display:flex;gap:4px;border-bottom:1px solid var(--borde);margin-bottom:14px;flex-wrap:wrap}
+.pestanas a{padding:8px 14px;border:1px solid transparent;border-bottom:0;border-radius:8px 8px 0 0;color:var(--suave);text-decoration:none;font-weight:600}
+.pestanas a.activa{background:#fff;border-color:var(--borde);color:var(--enlace,var(--primario));margin-bottom:-1px}
+.pestanas .num{display:inline-block;min-width:20px;padding:0 6px;border-radius:999px;background:var(--aviso-fondo);color:var(--aviso);font-size:12px;margin-left:4px;text-align:center}
+.barra-masiva{position:sticky;bottom:0;background:#fff;border-top:1px solid var(--borde);padding:10px 0;display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;z-index:5}
+
+/* ---------- Menú con grupos plegables ---------- */
+.lateral nav details.grupo{border:0;border-radius:0;padding:0;margin:0;background:transparent;color:inherit}
+.lateral nav details.grupo[open]{padding-bottom:4px}
+.lateral nav details.grupo>summary{color:inherit;font-weight:400;padding:14px 14px 4px 16px;margin:0;list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;padding-right:14px;user-select:none}
+.lateral nav details.grupo>summary::-webkit-details-marker{display:none}
+.lateral nav details.grupo>summary::after{content:'▸';font-size:12px;transition:transform .15s;opacity:.8}
+.lateral nav details.grupo[open]>summary::after{transform:rotate(90deg)}
+.lateral nav details.grupo>summary:hover{opacity:.9}
+.lateral nav details.grupo a{padding-left:24px}
+.lista-checks{max-height:300px;overflow:auto;border:1px solid var(--borde);border-radius:8px;padding:8px 10px}
+.grupo-checks{display:flex;flex-wrap:wrap;gap:2px 14px;padding:6px 0;border-bottom:1px solid var(--borde)}
+.grupo-checks:last-child{border-bottom:0}
+.grupo-checks>label:first-child{flex-basis:100%}
+.tarjeta.informe{display:block;color:inherit}
+.tarjeta.informe:hover{border-color:var(--primario);text-decoration:none}
+.tarjeta.informe .etiqueta{color:var(--texto);font-weight:700;font-size:14px;margin-bottom:4px}
+@media print{.filtros.no-imprimir{display:none}}
+.permisos{gap:10px}
+.permisos-modulo{border:1px solid var(--borde);border-radius:8px;padding:8px 10px}
+.permisos-modulo label.check{display:flex;gap:6px;align-items:flex-start;margin:3px 0;font-size:13px}
+.permisos-modulo label.check:first-child{border-bottom:1px solid var(--borde);padding-bottom:4px;margin-bottom:6px}
+fieldset[disabled] .permisos-modulo{opacity:.75}
+.pasos{padding-left:20px;margin:0 0 14px} .pasos li{margin-bottom:12px}
+.codigo-google{font:700 34px/1.2 ui-monospace,Consolas,monospace;letter-spacing:.12em;margin:8px 0;padding:10px 16px;border:2px dashed var(--primario);border-radius:10px;display:inline-block;user-select:all}

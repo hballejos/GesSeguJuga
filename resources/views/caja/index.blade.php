@@ -82,7 +82,7 @@
 
 <div class="panel tabla-env" style="padding:0">
     <table>
-        <thead><tr><th>Fecha</th><th>Concepto</th><th>Detalle</th><th>Medio</th><th class="num">Ingreso</th><th class="num">Egreso</th><th>Usuario</th>@admin<th></th>@endadmin</tr></thead>
+        <thead><tr><th>Fecha</th><th>Concepto</th><th>Detalle</th><th>Medio</th><th class="num">Ingreso</th><th class="num">Egreso</th><th>Usuario</th>@can('caja.anular')<th></th>@endcan</tr></thead>
         <tbody>
         @forelse ($movimientos as $m)
             <tr class="{{ $m->anulado ? 'anulado' : '' }}">
@@ -102,11 +102,11 @@
                 <td class="num">{{ $m->tipo === 'ingreso' ? pesos($m->monto) : '' }}</td>
                 <td class="num">{{ $m->tipo === 'egreso' ? pesos($m->monto) : '' }}</td>
                 <td>{{ $m->usuario?->name }}</td>
-                @admin
+                @can('caja.anular')
                     <td>@if (! $m->anulado && ! $m->pago_id)
                         <form method="POST" action="{{ route('caja.anular', $m) }}" data-confirmar="¿Anular este movimiento?">@csrf<button class="btn peligro chico">Anular</button></form>
                     @endif</td>
-                @endadmin
+                @endcan
             </tr>
         @empty
             <tr><td colspan="8" class="suave">Sin movimientos en el período.</td></tr>

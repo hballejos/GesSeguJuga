@@ -1,10 +1,10 @@
-{{-- Formulario para subir archivos. Uso: @include('partials.subir', ['tipo' => 'siniestro', 'id' => 5, 'tipoDefecto' => 'Ficha del partido']) --}}
+{{-- Formulario para subir archivos. Uso: @include('partials.subir', ['tipo' => 'siniestro', 'id' => 5, 'tipoDefecto' => 'Ficha del partido', 'tipos' => [...] (opcional)]) --}}
 <form method="POST" action="{{ route('adjuntos.store', [$tipo, $id]) }}" enctype="multipart/form-data" class="filtros" style="margin-top:8px">
     @csrf
     <div>
         <label>Tipo de documento</label>
         <select name="tipo_documento">
-            @foreach (\App\Models\Adjunto::TIPOS as $t)
+            @foreach ($tipos ?? \App\Models\Adjunto::TIPOS as $t)
                 <option @selected($t === ($tipoDefecto ?? null))>{{ $t }}</option>
             @endforeach
         </select>

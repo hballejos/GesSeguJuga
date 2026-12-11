@@ -21,7 +21,7 @@
                 <tr>
                     <td>{{ $j->nombre_completo }} @if ($j->estado === 'baja')<span class="cartel gris">baja</span>@endif</td>
                     <td>{{ $j->dni }}</td>
-                    <td>@include('partials.seguro', ['tiene' => $j->polizas_vigentes > 0])</td>
+                    <td>@include('partials.seguro', ['s' => $j->resumenSeguro()])</td>
                     <td class="num">{{ pesos($j->deuda) }}</td>
                     <td class="num"><a class="btn chico" href="{{ route('pagos.create', $j) }}">Cobrar</a></td>
                 </tr>

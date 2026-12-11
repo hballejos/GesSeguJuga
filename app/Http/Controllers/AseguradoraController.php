@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Actividad;
 use App\Models\Aseguradora;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -11,10 +12,14 @@ class AseguradoraController extends Controller
     public function index()
     {
         $hoy = now()->toDateString();
-        $aseguradoras = Aseguradora::withCount(['polizas as vigentes_count' => fn ($q) => $q->where('desde', '<=', $hoy)->where('hasta', '>=', $hoy)])
-            ->orderBy('nombre')->get();
+        $aseguradoras = Aseguradora::with([
+            'polizas' => fn ($p) => $p->withCount(['coberturas as asegurados_count' => fn ($c) => $c->where(fn ($b) => $b->whereNull('baja')->orWhere('baja', '>', $hoy))]),
+            'polizas.actividades',
+            'polizas.adjuntos',
+        ])->orderBy('nombre')->get();
+        $actividades = Actividad::where('activa', true)->orderBy('nombre')->get();
 
-        return view('config.aseguradoras', compact('aseguradoras'));
+        return view('config.aseguradoras', compact('aseguradoras', 'actividades'));
     }
 
     public function store(Request $request)
@@ -35,8 +40,8 @@ class AseguradoraController extends Controller
 
     public function destroy(Aseguradora $aseguradora)
     {
-        if ($aseguradora->polizas()->exists()) {
-            return back()->with('error', 'Tiene pólizas cargadas: desactivala en lugar de eliminarla.');
+        if ($aseguradora->polizas()->exists() || $aseguradora->coberturas()->exists()) {
+            return back()->with('error', 'Tiene pólizas o asegurados cargados: desactivala en lugar de eliminarla.');
         }
         $aseguradora->delete();
 

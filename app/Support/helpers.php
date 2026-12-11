@@ -94,3 +94,31 @@ if (! function_exists('plantilla')) {
         return $texto;
     }
 }
+
+if (! function_exists('nombre_propio')) {
+    /**
+     * Criterio único para nombres, apellidos y localidades: "PÉREZ DE LA FUENTE" → "Pérez de la Fuente",
+     * "maría josé" → "María José", "o'connor" → "O'Connor", "gómez-pardo" → "Gómez-Pardo".
+     */
+    function nombre_propio(?string $texto): ?string
+    {
+        if ($texto === null) {
+            return null;
+        }
+        $texto = trim(preg_replace('/\s+/u', ' ', $texto));
+        if ($texto === '') {
+            return $texto;
+        }
+        $minusculas = ['de', 'del', 'la', 'las', 'los', 'y', 'e', 'da', 'di', 'van', 'von'];
+        $palabras = explode(' ', mb_strtolower($texto, 'UTF-8'));
+        foreach ($palabras as $i => $p) {
+            if ($i > 0 && in_array($p, $minusculas, true)) {
+                continue;
+            }
+            // mayúscula después de inicio, guion o apóstrofo
+            $palabras[$i] = preg_replace_callback("/(^|[-'’])(\\p{L})/u", fn ($m) => $m[1].mb_strtoupper($m[2], 'UTF-8'), $p);
+        }
+
+        return implode(' ', $palabras);
+    }
+}

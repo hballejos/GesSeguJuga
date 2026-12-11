@@ -3,10 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\Actividad;
-use App\Models\Aseguradora;
 use App\Models\Inscripcion;
 use App\Models\Jugador;
 use App\Models\Poliza;
+use App\Services\SegurosService;
 use App\Models\Tutor;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -39,11 +39,7 @@ class JugadorController extends Controller
                 }
             });
         }
-        if ($request->query('seguro') === 'con') {
-            $q->whereHas('polizas', fn ($p) => $p->vigentes());
-        } elseif ($request->query('seguro') === 'sin') {
-            $q->whereDoesntHave('polizas', fn ($p) => $p->vigentes());
-        }
+        $q->conSeguro($request->query('seguro'));
         if ($request->query('deuda') === 'si') {
             $q->whereHas('cuotas', fn ($c) => $c->whereColumn('pagado', '<', 'monto'));
         }
@@ -63,7 +59,7 @@ class JugadorController extends Controller
     {
         $q = Jugador::query()->with([
             'inscripciones' => fn ($i) => $i->where('activa', true), 'inscripciones.actividad', 'inscripciones.categoria',
-            'polizas.aseguradora', 'tutores',
+            'coberturas.poliza.aseguradora', 'coberturas.poliza.actividades', 'coberturas.aseguradora', 'tutores',
         ]);
         $this->filtrar($q, $request);
 
@@ -81,7 +77,7 @@ class JugadorController extends Controller
 
         $titulos = [
             'Apellido', 'Nombre', 'DNI', 'Fecha de nacimiento', 'Edad', 'Sexo', 'Domicilio', 'Localidad',
-            'Actividad', 'Categoría', 'Aseguradora', 'N° de póliza', 'Vigencia desde', 'Vigencia hasta', 'Seguro',
+            'Actividad', 'Categoría', 'Aseguradora', 'Póliza', 'N° de póliza', 'Asegurado desde', 'Baja del seguro', 'Seguro',
             'Tutor', 'Teléfono de contacto', 'Email de contacto', 'Estado',
         ];
 
@@ -91,20 +87,23 @@ class JugadorController extends Controller
             fputcsv($salida, $titulos, ';', '"', '');
             $q->orderBy('apellido')->orderBy('nombre')->chunk(200, function ($jugadores) use ($salida, $actividadId, $categoriaId) {
                 foreach ($jugadores as $j) {
-                    $poliza = $j->polizas->first(fn ($p) => $p->estaVigente()) ?? $j->polizas->first();
+                    $vigentes = $j->coberturas->filter(fn ($c) => $c->estaVigente());
                     $tutor = $j->contactoCobro();
                     $inscripciones = $j->inscripciones
                         ->when($actividadId, fn ($c) => $c->where('actividad_id', (int) $actividadId))
                         ->when($categoriaId, fn ($c) => $c->where('categoria_id', (int) $categoriaId));
                     foreach ($inscripciones->isEmpty() ? [null] : $inscripciones as $i) {
+                        // la cobertura de la póliza que cubre esa actividad (o la primera vigente, o la última)
+                        $cob = $vigentes->first(fn ($c) => $i && $c->poliza && $c->poliza->actividades->contains('id', $i->actividad_id))
+                            ?? $vigentes->first() ?? $j->coberturas->first();
                         fputcsv($salida, array_map([self::class, 'celda'], [
                             $j->apellido, $j->nombre, $j->dni,
                             $j->fecha_nacimiento?->format('d/m/Y'), $j->edad(), $j->sexo,
                             $j->direccion, $j->localidad,
                             $i?->actividad?->nombre, $i?->categoria?->nombre,
-                            $poliza?->aseguradora?->nombre, $poliza?->numero,
-                            $poliza?->desde?->format('d/m/Y'), $poliza?->hasta?->format('d/m/Y'),
-                            $poliza && $poliza->estaVigente() ? 'Vigente' : 'Sin seguro vigente',
+                            $cob?->poliza?->aseguradora?->nombre ?? $cob?->aseguradora?->nombre, $cob?->poliza?->nombre, $cob?->poliza?->numero ?? $cob?->numero,
+                            $cob?->alta?->format('d/m/Y'), $cob?->baja?->format('d/m/Y'),
+                            $cob && $cob->estaVigente() ? 'Asegurado' : ($cob?->baja ? 'Dado de baja' : 'Sin seguro'),
                             $tutor?->nombre_completo, $tutor?->telefono ?: $j->telefono, $tutor?->email ?: $j->email,
                             $j->estado === 'baja' ? 'Baja' : 'Activo',
                         ]), ';', '"', '');
@@ -138,7 +137,6 @@ class JugadorController extends Controller
         return view('jugadores.form', [
             'jugador' => new Jugador(['estado' => 'activo']),
             'actividades' => Actividad::with('categorias')->where('activa', true)->orderBy('nombre')->get(),
-            'aseguradoras' => Aseguradora::where('activa', true)->orderBy('nombre')->get(),
         ]);
     }
 
@@ -153,10 +151,7 @@ class JugadorController extends Controller
             'tutores.*.relacion' => ['nullable', Rule::in(Tutor::RELACIONES)],
             'actividad_id' => ['nullable', 'exists:actividades,id'],
             'categoria_id' => ['nullable', 'exists:categorias,id'],
-            'aseguradora_id' => ['nullable', 'exists:aseguradoras,id'],
-            'poliza_numero' => ['nullable', 'string', 'max:60'],
-            'poliza_desde' => ['nullable', 'required_with:aseguradora_id', 'date'],
-            'poliza_hasta' => ['nullable', 'required_with:aseguradora_id', 'date', 'after_or_equal:poliza_desde'],
+            'asegurado_desde' => ['nullable', 'date'],
         ]);
 
         $jugador = DB::transaction(function () use ($request, $datos) {
@@ -183,13 +178,11 @@ class JugadorController extends Controller
                 ]);
             }
 
-            if ($request->filled('aseguradora_id')) {
-                $jugador->polizas()->create([
-                    'aseguradora_id' => $request->input('aseguradora_id'),
-                    'numero' => $request->input('poliza_numero'),
-                    'desde' => $request->input('poliza_desde'),
-                    'hasta' => $request->input('poliza_hasta'),
-                ]);
+            // Si ya está asegurado: alta en las pólizas que cubren su actividad
+            if ($request->filled('asegurado_desde')) {
+                $seguros = app(SegurosService::class);
+                $pares = $seguros->requeridas($jugador)->map(fn ($p) => [$jugador->id, $p->id])->all();
+                $seguros->darAlta($pares, $request->input('asegurado_desde'), $request->user()->id);
             }
 
             return $jugador;
@@ -201,8 +194,8 @@ class JugadorController extends Controller
     public function show(Jugador $jugador)
     {
         $jugador->load([
-            'tutores', 'inscripciones.actividad', 'inscripciones.categoria', 'polizas.aseguradora',
-            'cuotas', 'pagos', 'siniestros',
+            'tutores', 'inscripciones.actividad', 'inscripciones.categoria', 'coberturas.poliza.aseguradora', 'coberturas.aseguradora',
+            'cuotas', 'pagos', 'siniestros', 'adjuntos',
         ]);
 
         $deuda = (float) $jugador->cuotas->sum(fn ($c) => $c->saldo());
@@ -217,25 +210,38 @@ class JugadorController extends Controller
             ]));
         }
 
+        $vigentes = $jugador->coberturas->filter(fn ($c) => $c->estaVigente())->pluck('poliza_id');
+        $requeridas = app(SegurosService::class)->requeridas($jugador)->each(fn ($p) => $p->cubierto = $vigentes->contains($p->id));
+
         return view('jugadores.show', [
             'jugador' => $jugador,
             'actividades' => Actividad::with('categorias')->where('activa', true)->orderBy('nombre')->get(),
-            'aseguradoras' => Aseguradora::where('activa', true)->orderBy('nombre')->get(),
+            'polizas' => Poliza::with('aseguradora')->where('activa', true)->orderBy('nombre')->get(),
+            'requeridas' => $requeridas,
+            'seguro' => $jugador->resumenSeguro(),
             'deuda' => $deuda,
-            'tieneSeguro' => $jugador->polizas->contains(fn ($p) => $p->estaVigente()),
             'contacto' => $contacto,
             'linkDeuda' => $linkDeuda,
+        ]);
+    }
+
+    /** Ficha de alta en blanco para que completen los padres/tutores (con las actividades y categorías del club). */
+    public function fichaAlta()
+    {
+        return view('jugadores.ficha-alta', [
+            'actividades' => Actividad::with('categorias')->where('activa', true)->orderBy('nombre')->get(),
         ]);
     }
 
     /** Ficha del jugador para imprimir o guardar en PDF. */
     public function ficha(Jugador $jugador)
     {
-        $jugador->load(['tutores', 'inscripciones.actividad', 'inscripciones.categoria', 'polizas.aseguradora']);
+        $jugador->load(['tutores', 'inscripciones.actividad', 'inscripciones.categoria', 'coberturas.poliza.aseguradora', 'coberturas.aseguradora']);
 
         return view('jugadores.ficha', [
             'jugador' => $jugador,
-            'poliza' => $jugador->polizas->first(fn ($p) => $p->estaVigente()),
+            'coberturas' => $jugador->coberturas->filter(fn ($c) => $c->estaVigente()),
+            'seguro' => $jugador->resumenSeguro(),
         ]);
     }
 
@@ -244,7 +250,6 @@ class JugadorController extends Controller
         return view('jugadores.form', [
             'jugador' => $jugador,
             'actividades' => collect(),
-            'aseguradoras' => collect(),
         ]);
     }
 
@@ -354,28 +359,6 @@ class JugadorController extends Controller
         return back()->with('ok', 'Actividad eliminada del jugador.');
     }
 
-    // ---------- Pólizas ----------
-    public function agregarPoliza(Request $request, Jugador $jugador)
-    {
-        $jugador->polizas()->create($this->validarPoliza($request));
-
-        return back()->with('ok', 'Póliza cargada.');
-    }
-
-    public function actualizarPoliza(Request $request, Poliza $poliza)
-    {
-        $poliza->update($this->validarPoliza($request));
-
-        return back()->with('ok', 'Póliza actualizada.');
-    }
-
-    public function eliminarPoliza(Poliza $poliza)
-    {
-        $poliza->delete();
-
-        return back()->with('ok', 'Póliza eliminada.');
-    }
-
     // ---------- Auxiliares ----------
     private function validarJugador(Request $request, ?Jugador $jugador = null): array
     {
@@ -399,17 +382,6 @@ class JugadorController extends Controller
         $d['descuento_pct'] = $d['descuento_pct'] ?? 0;
 
         return $d;
-    }
-
-    private function validarPoliza(Request $request): array
-    {
-        return $request->validate([
-            'aseguradora_id' => ['required', 'exists:aseguradoras,id'],
-            'numero' => ['nullable', 'string', 'max:60'],
-            'desde' => ['required', 'date'],
-            'hasta' => ['required', 'date', 'after_or_equal:desde'],
-            'notas' => ['nullable', 'string', 'max:1000'],
-        ]);
     }
 
     /** Reutiliza el tutor si ya existe (mismo DNI o mismo celular), así los hermanos comparten padres. */

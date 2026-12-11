@@ -26,9 +26,12 @@ El instalador se puede volver a correr sin perder datos.
 1. **Configuración → Datos del club:** nombre, dirección y mensajes de WhatsApp.
 2. **Actividades y categorías:** ya vienen Básquet, Fútbol, Hockey y Newcom. Cargá las categorías (se pueden pegar varias, una por línea).
 3. **Valores de cuota:** el valor de cada actividad. Puede ser general, por rango de edad o por categoría. Monto 0 = no paga.
-4. **Aseguradoras** y **Profesionales** (médicos, kinesiólogos...).
-5. **Importar padrón:** descargá la plantilla, completala en Excel, guardala como CSV y subila (sirve para cargar los ~600 jugadores de una vez).
-6. **Usuarios:** creá los usuarios administrativos y los de consulta para celular.
+4. **Aseguradoras y pólizas:** cada aseguradora con sus pólizas (PDF incluidos). En cada póliza marcá **qué actividades cubre**:
+   así el sistema sabe en qué póliza hay que dar de alta a cada jugador. También **Profesionales** (médicos, kinesiólogos...).
+5. **Importar padrón:** descargá la plantilla **Excel** (trae listas desplegables con las actividades y categorías cargadas),
+   completala y subila tal cual (.xlsx). Sirve para cargar los ~600 jugadores de una vez.
+6. **Usuarios y perfiles:** creá los usuarios. Si hace falta, armá perfiles nuevos con permisos a medida.
+7. **Datos del club → Correo saliente:** para que funcione "¿Olvidaste tu contraseña?" (opcional).
 
 ## 3. Uso diario
 
@@ -42,14 +45,30 @@ El instalador se puede volver a correr sin perder datos.
 | Cerrar la caja | *Cierre de caja*: contás el efectivo y se compara con el sistema. Las transferencias se controlan aparte contra el banco |
 | Profesionales | *Seguros → Profesionales*: médicos, kinesiólogos, traumatólogos y centros, con teléfono, matrícula y lugar de atención |
 | Lesiones | *Siniestros → Nuevo*: cada atención registra fecha, hora y **qué profesional lo atendió**; atenciones, estudios, recetas, gastos con comprobante y **legajo** (PDF o .zip) para pedir el reintegro |
+| Altas al seguro | *Seguros → Altas y bajas → Altas pendientes*: por póliza, "Ver / imprimir listado" o "Excel", se manda a la aseguradora y después **"Marcar como asegurados"** (todos juntos, con la fecha) |
+| Bajas del seguro (mensual) | *Altas y bajas → Bajas pendientes*: aparecen solos los que pasaron a baja o dejaron la actividad. Listado → aseguradora → **"Dar de baja"** con la fecha. Quedan como "SEGURO DADO DE BAJA" + fecha |
+| Documentos del jugador | Ficha del jugador (o *Editar datos*) → **Documentos**: ficha de alta firmada, DNI, carnet, apto médico (PDF o fotos) |
+| Ficha de alta para padres | *Jugadores → Ficha de alta para imprimir*: en blanco, con las actividades y categorías del club |
+| Aumentar las cuotas | *Valores de cuota → Aumento por porcentaje*: se marcan los valores, el % y el redondeo; muestra el nuevo valor antes de aplicar. *Mismo valor para varias categorías* carga un monto a muchas categorías juntas |
+| Informes | *Informes*: jugadores por actividad y categoría, altas y bajas por período, seguro por póliza, cobranza, siniestros. Todos se imprimen y bajan en Excel |
 
 **Importante:** los gastos de siniestros **no** suman en Caja (como pediste).
 
-## 4. Perfiles
+## 4. Perfiles, permisos y contraseñas
 
-- **Administrador:** todo, incluida la configuración, eliminar datos y anular recibos.
+Cada usuario tiene un perfil, y el perfil define qué puede ver y hacer (*Configuración → Usuarios y perfiles*).
+Vienen tres, que se pueden ajustar, y se pueden crear más (por ejemplo "Tesorería" o "Coordinador de hockey"):
+
+- **Administrador:** todo, siempre (no se edita). Es el único que puede crear administradores y cambiar perfiles.
 - **Administrativo:** carga y cobra, pero no configura ni elimina/anula.
 - **Consulta (celular):** solo busca por DNI y ve si tiene seguro y si debe cuota.
+
+El menú, los botones y cada pantalla respetan los permisos del perfil.
+
+**Contraseña olvidada:** en la pantalla de ingreso, "¿Olvidaste tu contraseña?" manda un link por email (hay que
+configurar el correo en *Datos del club → Correo saliente*). Sin correo, o si no le llega, el Administrador entra a
+*Usuarios → Editar → Blanquear contraseña*: el sistema muestra una contraseña temporal una sola vez y la persona
+tiene que cambiarla al entrar.
 
 ## 5. App para el celular
 
@@ -62,7 +81,7 @@ que estar publicado con **https** (en la PC local funciona solo como página).
 - Subí la carpeta completa (con `vendor`) y apuntá el dominio a la carpeta **`public`**.
 - En el `.env` del servidor: `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://tu-dominio`, y los datos de MySQL.
 - Corré `php artisan migrate --force` y `php artisan club:admin` (o importá la base de la PC).
-- Los archivos adjuntos se guardan en `storage/app/private` (no son públicos): incluilos en los backups junto con la base.
+- Los archivos adjuntos se guardan en `storage/app/private` (no son públicos). Las copias del sistema (sección 8) los incluyen.
 
 ## 7. Datos sensibles
 
@@ -134,10 +153,11 @@ php instalador/descifrar.php base_AAAA-MM-DD_HHMMSS.sql.gz.enc
    y cargar la clave.
 5. Tocar **Recuperar adjuntos desde Drive** (o por Terminal `php artisan club:restaurar-adjuntos`).
 
-## 9. Google Drive: configuración de HB Tecnología (una sola vez)
+## 9. Google Drive: la aplicación de HB Tecnología (una sola vez para todos los clubes)
 
-Para que los clubes puedan conectar su Drive hace falta un "cliente OAuth" de Google. Se crea una sola vez y
-sirve para todas las instalaciones.
+Los clubes conectan su Drive con un código (google.com/device), sin cargar nada técnico. Para eso el sistema trae
+incluida una "aplicación de Google" de HB Tecnología. Se crea **una sola vez** y sirve para todas las instalaciones,
+sin registrar cada dominio:
 
 1. Entrar a https://console.cloud.google.com con la cuenta de HB → **Crear proyecto** (ej. "Gestion de Clubes").
 2. **APIs y servicios → Biblioteca** → buscar **Google Drive API** → **Habilitar**.
@@ -146,19 +166,15 @@ sirve para todas las instalaciones.
 4. **Público (Audience)** → **Publicar app** (pasar a "En producción"). Si queda "En prueba", la conexión con
    Drive se corta sola a los 7 días. Los permisos que pide el sistema (solo los archivos que crea él mismo,
    y el email) no requieren verificación de Google.
-5. **Clientes → Crear cliente** → tipo **Aplicación web**, nombre "Gestión de Clubes".
-   En **URIs de redireccionamiento autorizados** agregar una por cada instalación:
+5. **Clientes → Crear cliente** → tipo **"TVs y dispositivos de entrada limitada"** (en inglés "TVs and Limited Input devices"),
+   nombre "Gestión de Clubes". No pide direcciones de retorno.
+6. Copiar el **ID de cliente** y el **Secreto del cliente** y pegarlos en `config/respaldos.php` del repositorio:
+   ```php
+   'client_id' => env('GOOGLE_CLIENT_ID') ?: 'xxxxxxxx.apps.googleusercontent.com',
+   'client_secret' => env('GOOGLE_CLIENT_SECRET') ?: 'GOCSPX-xxxxxxxx',
    ```
-   https://2840gestsegu.hbtecnologia.com.ar/config/respaldos/google/callback
-   http://localhost/GesSeguJuga/public/config/respaldos/google/callback
-   ```
-   (la URL exacta de cada instalación aparece en la pantalla de Copias de seguridad).
-6. Copiar **ID de cliente** y **Secreto del cliente** (el secreto se ve una sola vez; guardarlo) y ponerlos en el
-   `.env` de cada instalación:
-   ```
-   GOOGLE_CLIENT_ID=xxxxxxxx.apps.googleusercontent.com
-   GOOGLE_CLIENT_SECRET=xxxxxxxx
-   ```
-   y después `php artisan config:clear` (en el servidor, `php artisan optimize`).
+   Commit + push: todas las instalaciones la toman al actualizarse. (En este tipo de cliente Google no trata el
+   secreto como secreto: es una app "instalada". Igual se puede poner en el `.env` en lugar del repositorio.)
 
 Cada club conecta **su propia** cuenta de Google: las copias quedan en el Drive del club, no en el de HB.
+Si un club quiere usar su propio proyecto de Google, lo carga en *Copias de seguridad → Avanzado*.

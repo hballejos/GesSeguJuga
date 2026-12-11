@@ -26,9 +26,12 @@ class AuthController extends Controller
 
         $request->session()->regenerate();
 
-        return Auth::user()->esConsulta()
-            ? redirect()->route('consulta')
-            : redirect()->intended(route('inicio'));
+        $user = Auth::user();
+        if ($user->debe_cambiar_clave) {
+            return redirect()->route('mi-clave')->with('aviso', 'Tenés una contraseña temporal: elegí una nueva para seguir.');
+        }
+
+        return redirect()->intended($user->paginaInicial());
     }
 
     public function logout(Request $request)

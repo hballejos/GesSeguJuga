@@ -15,7 +15,7 @@ class VolcadoSql
     public const FIN = '-- Volcado completo';
 
     /** Tablas de las que se guarda solo la estructura (datos temporales). */
-    private const SOLO_ESTRUCTURA = ['sessions', 'cache', 'cache_locks', 'jobs', 'job_batches', 'failed_jobs'];
+    private const SOLO_ESTRUCTURA = ['sessions', 'cache', 'cache_locks', 'jobs', 'job_batches', 'failed_jobs', 'password_reset_tokens'];
 
     private const FILAS_POR_INSERT = 200;
 

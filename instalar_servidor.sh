@@ -75,8 +75,9 @@ QUEUE_CONNECTION=sync
 CACHE_STORE=database
 
 # Copias de seguridad en Google Drive (los carga el proveedor del sistema)
-GOOGLE_CLIENT_ID=
-GOOGLE_CLIENT_SECRET=
+# Google Drive: por defecto se usa la aplicación de HB (config/respaldos.php). Solo para usar otra:
+#GOOGLE_CLIENT_ID=
+#GOOGLE_CLIENT_SECRET=
 EOF
     umask 022
     "$PHP" artisan key:generate --force || exit 1

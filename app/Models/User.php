@@ -3,19 +3,14 @@
 namespace App\Models;
 
 use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Notifications\Notifiable;
 
 class User extends Authenticatable
 {
     use Notifiable;
 
-    public const ROLES = [
-        'admin' => 'Administrador',
-        'administrativo' => 'Administrativo',
-        'consulta' => 'Consulta (celular)',
-    ];
-
-    protected $fillable = ['name', 'email', 'password', 'rol', 'activo'];
+    protected $fillable = ['name', 'email', 'password', 'rol', 'activo', 'debe_cambiar_clave'];
 
     protected $hidden = ['password', 'remember_token'];
 
@@ -25,7 +20,14 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'activo' => 'boolean',
+            'debe_cambiar_clave' => 'boolean',
         ];
+    }
+
+    /** Perfil (users.rol guarda la clave del perfil). */
+    public function perfil(): BelongsTo
+    {
+        return $this->belongsTo(Perfil::class, 'rol', 'clave');
     }
 
     public function esAdmin(): bool
@@ -33,13 +35,56 @@ class User extends Authenticatable
         return $this->rol === 'admin';
     }
 
-    public function esConsulta(): bool
+    /** ¿El perfil del usuario tiene este permiso? (ver App\Support\Permisos) */
+    public function puede(string $permiso): bool
     {
-        return $this->rol === 'consulta';
+        if (! $this->activo) {
+            return false;
+        }
+        if ($this->esAdmin()) {
+            return true;
+        }
+
+        return (bool) $this->perfil?->tiene($permiso);
+    }
+
+    /** ¿Tiene al menos uno de estos permisos? */
+    public function puedeAlguno(array $permisos): bool
+    {
+        foreach ($permisos as $p) {
+            if ($this->puede($p)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** Email de "olvidé mi contraseña" en castellano. */
+    public function sendPasswordResetNotification($token): void
+    {
+        $this->notify(new \App\Notifications\RestablecerClave($token));
+    }
+
+    /** Usuarios que solo usan la consulta por DNI: ven las pantallas en versión celular. */
+    public function usaMovil(): bool
+    {
+        return ! $this->puede('inicio.ver') && $this->puede('consulta.dni');
     }
 
     public function rolNombre(): string
     {
-        return self::ROLES[$this->rol] ?? $this->rol;
+        return $this->perfil?->nombre ?? $this->rol;
+    }
+
+    /** Pantalla a la que va después de entrar: el inicio, o la consulta por DNI si es solo para eso. */
+    public function paginaInicial(): string
+    {
+        return match (true) {
+            $this->puede('inicio.ver') => route('inicio'),
+            $this->puede('consulta.dni') => route('consulta'),
+            $this->puede('jugadores.ver') => route('jugadores.index'),
+            default => route('mi-clave'),
+        };
     }
 }

@@ -5,7 +5,9 @@ namespace App\Http\Controllers;
 use App\Models\Adjunto;
 use App\Models\Atencion;
 use App\Models\GastoSiniestro;
+use App\Models\Jugador;
 use App\Models\Pago;
+use App\Models\Poliza;
 use App\Models\Siniestro;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -44,8 +46,15 @@ class AdjuntoController extends Controller
         return $n;
     }
 
+    /** 0 = ver, 1 = subir, 2 = eliminar */
+    private function autorizar(Request $request, string $tipo, int $accion): void
+    {
+        abort_unless($request->user()->puedeAlguno(Adjunto::permisos($tipo, $accion)), 403, 'Tu perfil no tiene permiso para estos archivos.');
+    }
+
     public function store(Request $request, string $tipo, int $id)
     {
+        $this->autorizar($request, $tipo, 1);
         $request->validate([
             'archivos' => ['required', 'array', 'max:20'],
             'archivos.*' => self::REGLAS_ARCHIVO,
@@ -57,14 +66,17 @@ class AdjuntoController extends Controller
             'atencion' => Atencion::findOrFail($id),
             'gasto' => GastoSiniestro::findOrFail($id),
             'pago' => Pago::findOrFail($id),
+            'poliza' => Poliza::findOrFail($id),
+            'jugador' => Jugador::findOrFail($id),
         };
         $n = self::guardarArchivos($request, $modelo, $request->input('tipo_documento'));
 
         return back()->with('ok', $n.' archivo(s) adjuntado(s).');
     }
 
-    public function ver(Adjunto $adjunto)
+    public function ver(Request $request, Adjunto $adjunto)
     {
+        $this->autorizar($request, $adjunto->adjuntable_type, 0);
         $disco = Storage::disk('local');
         abort_unless($disco->exists($adjunto->ruta), 404, 'El archivo no se encuentra en el servidor.');
 
@@ -74,16 +86,18 @@ class AdjuntoController extends Controller
         ]);
     }
 
-    public function descargar(Adjunto $adjunto)
+    public function descargar(Request $request, Adjunto $adjunto)
     {
+        $this->autorizar($request, $adjunto->adjuntable_type, 0);
         $disco = Storage::disk('local');
         abort_unless($disco->exists($adjunto->ruta), 404, 'El archivo no se encuentra en el servidor.');
 
         return response()->download($disco->path($adjunto->ruta), Str::ascii($adjunto->nombre_original));
     }
 
-    public function destroy(Adjunto $adjunto)
+    public function destroy(Request $request, Adjunto $adjunto)
     {
+        $this->autorizar($request, $adjunto->adjuntable_type, 2);
         $adjunto->delete();
 
         return back()->with('ok', 'Archivo eliminado.');

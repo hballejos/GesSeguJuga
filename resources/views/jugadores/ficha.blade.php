@@ -52,10 +52,12 @@
         <div style="flex:1">
             <p class="nombre">{{ $jugador->apellido }}, {{ $jugador->nombre }}</p>
             <div style="margin-bottom:10px">
-                @if ($poliza)
-                    <span class="seguro ok">CON SEGURO · {{ $poliza->aseguradora->nombre }} · vence {{ fecha($poliza->hasta) }}</span>
+                @if ($coberturas->isNotEmpty())
+                    @foreach ($coberturas as $c)
+                        <span class="seguro ok">CON SEGURO · {{ $c->nombrePoliza() }} · desde {{ fecha($c->alta) }}</span>
+                    @endforeach
                 @else
-                    <span class="seguro mal">SIN SEGURO VIGENTE</span>
+                    <span class="seguro mal">{{ $seguro['texto'] }}</span>
                 @endif
                 @if ($jugador->estado === 'baja') <span class="seguro mal">DE BAJA</span> @endif
             </div>
@@ -85,15 +87,15 @@
     @endif
 
     <h2>Seguro</h2>
-    @if ($poliza)
+    @forelse ($coberturas as $c)
         <div class="grid">
-            <div><b>Aseguradora</b>{{ $poliza->aseguradora->nombre }}</div>
-            <div><b>N° de póliza</b>{{ $poliza->numero ?: '—' }}</div>
-            <div><b>Vigencia</b>{{ fecha($poliza->desde) }} al {{ fecha($poliza->hasta) }}</div>
+            <div><b>Aseguradora</b>{{ $c->poliza?->aseguradora?->nombre ?? $c->aseguradora?->nombre }}</div>
+            <div><b>Póliza</b>{{ $c->poliza?->nombre ?? '—' }} @if ($c->poliza?->numero ?? $c->numero) (N° {{ $c->poliza?->numero ?? $c->numero }}) @endif</div>
+            <div><b>Asegurado desde</b>{{ fecha($c->alta) }}</div>
         </div>
-    @else
-        <p style="color:#c5221f">No tiene una póliza vigente.</p>
-    @endif
+    @empty
+        <p style="color:#c5221f">{{ $seguro['texto'] === 'SIN SEGURO' ? 'No está asegurado.' : $seguro['texto'] }}</p>
+    @endforelse
 
     <h2>Padre / Madre / Tutor y contacto de emergencia</h2>
     @if ($jugador->tutores->isEmpty())

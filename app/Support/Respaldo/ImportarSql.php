@@ -44,6 +44,19 @@ class ImportarSql
         }
     }
 
+    /** Borra todas las tablas de la base (antes de restaurar, para no dejar tablas más nuevas que la copia). */
+    public function vaciar(): void
+    {
+        $this->pdo->exec('SET FOREIGN_KEY_CHECKS=0');
+        foreach ($this->pdo->query("SHOW FULL TABLES WHERE Table_type = 'BASE TABLE'")->fetchAll(PDO::FETCH_NUM) as $t) {
+            $this->pdo->exec('DROP TABLE IF EXISTS `'.str_replace('`', '``', $t[0]).'`');
+        }
+        foreach ($this->pdo->query("SHOW FULL TABLES WHERE Table_type = 'VIEW'")->fetchAll(PDO::FETCH_NUM) as $t) {
+            $this->pdo->exec('DROP VIEW IF EXISTS `'.str_replace('`', '``', $t[0]).'`');
+        }
+        $this->pdo->exec('SET FOREIGN_KEY_CHECKS=1');
+    }
+
     /** @return int cantidad de sentencias ejecutadas */
     public function importar(string $gz): int
     {

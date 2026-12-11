@@ -21,7 +21,8 @@ class ConsultaController extends Controller
             if ($jugador) {
                 $pendientes = $jugador->cuotasPendientes();
                 $resumen = [
-                    'poliza' => $jugador->polizaVigente()?->load('aseguradora'),
+                    'cobertura' => $jugador->coberturaVigente(),
+                    'seguro' => $jugador->resumenSeguro(),
                     'deuda' => (float) $pendientes->sum(fn ($c) => $c->saldo()),
                     'cuotas' => $pendientes->count(),
                     'periodos' => $pendientes->pluck('periodo')->unique()->map(fn ($p) => periodo_texto($p))->values(),

@@ -2,39 +2,45 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 
+/** Póliza de una aseguradora (por ejemplo "SANCOR – Fútbol federado"), con las actividades que cubre y sus PDF. */
 class Poliza extends Model
 {
     protected $table = 'polizas';
 
-    protected $fillable = ['jugador_id', 'aseguradora_id', 'numero', 'desde', 'hasta', 'notas'];
+    protected $fillable = ['aseguradora_id', 'nombre', 'numero', 'vigencia_desde', 'vigencia_hasta', 'activa', 'notas'];
 
-    protected $casts = ['desde' => 'date', 'hasta' => 'date'];
-
-    public function jugador(): BelongsTo
-    {
-        return $this->belongsTo(Jugador::class);
-    }
+    protected $casts = ['vigencia_desde' => 'date', 'vigencia_hasta' => 'date', 'activa' => 'boolean'];
 
     public function aseguradora(): BelongsTo
     {
         return $this->belongsTo(Aseguradora::class);
     }
 
-    public function scopeVigentes(Builder $q, $fecha = null): Builder
+    public function actividades(): BelongsToMany
     {
-        $f = ($fecha ?? now())->toDateString();
-
-        return $q->where('desde', '<=', $f)->where('hasta', '>=', $f);
+        return $this->belongsToMany(Actividad::class, 'actividad_poliza')->orderBy('nombre');
     }
 
-    public function estaVigente(): bool
+    public function coberturas(): HasMany
     {
-        $hoy = now()->startOfDay();
+        return $this->hasMany(Cobertura::class);
+    }
 
-        return $this->desde->lte($hoy) && $this->hasta->gte($hoy);
+    public function adjuntos(): MorphMany
+    {
+        return $this->morphMany(Adjunto::class, 'adjuntable')->latest();
+    }
+
+    /** "SANCOR – Fútbol (N° 1234)" */
+    public function titulo(): string
+    {
+        return ($this->aseguradora?->nombre ? $this->aseguradora->nombre.' – ' : '').$this->nombre
+            .($this->numero ? ' (N° '.$this->numero.')' : '');
     }
 }

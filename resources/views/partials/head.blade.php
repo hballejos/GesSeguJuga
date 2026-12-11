@@ -2,7 +2,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="csrf-token" content="{{ csrf_token() }}">
-<link rel="stylesheet" href="{{ asset('css/app.css') }}?v=3">
+<link rel="stylesheet" href="{{ asset('css/app.css') }}?v=5">
 <style>{!! \App\Support\Marca::css() !!}</style>
 <link rel="manifest" href="{{ asset('manifest.webmanifest') }}?v=2">
 <meta name="theme-color" content="{{ \App\Support\Marca::colores()['lateral'] }}">

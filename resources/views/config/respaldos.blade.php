@@ -21,9 +21,8 @@
         <h2>1. Google Drive</h2>
         @if (! $googleConfigurado)
             <div class="alerta aviso" style="margin:0">
-                La conexión con Google todavía no está habilitada en esta instalación.
-                El proveedor del sistema tiene que cargar <code>GOOGLE_CLIENT_ID</code> y <code>GOOGLE_CLIENT_SECRET</code> en el archivo <code>.env</code>
-                (ver sección 9 del LEEME), con esta dirección autorizada:<br><code style="word-break:break-all">{{ $redirect }}</code>
+                La conexión con Google todavía no está habilitada en esta instalación (falta la aplicación de Google de HB Tecnología:
+                ver sección 9 del LEEME). Mientras tanto funciona la copia semanal en el servidor.
             </div>
         @elseif ($conectado)
             <p><span class="cartel ok">CONECTADO</span> @if ($email) con <b>{{ $email }}</b> @endif</p>
@@ -36,9 +35,23 @@
             </div>
         @else
             <p><span class="cartel gris">SIN CONECTAR</span></p>
-            <p>Tocá el botón, elegí la cuenta de Google donde querés guardar las copias y aceptá el permiso.</p>
+            <p>Tocá el botón: el sistema te muestra un código, lo escribís en <b>google.com/device</b> (desde la compu o el celular),
+                elegís la cuenta de Google del club y aceptás. Nada más.</p>
             <a class="btn" href="{{ route('respaldos.google') }}">Conectar con Google Drive</a>
         @endif
+
+        <details style="margin-top:12px">
+            <summary class="suave">Avanzado: usar una aplicación de Google propia @if ($appPropia)<span class="cartel azul">en uso</span>@endif</summary>
+            <p class="ayuda">Solo si el club prefiere su propio proyecto en Google Cloud (cliente OAuth tipo "TVs y dispositivos de entrada limitada",
+                con la API de Google Drive habilitada). Al cambiarla hay que volver a conectar.</p>
+            <form method="POST" action="{{ route('respaldos.google.propia') }}">
+                @csrf
+                <div class="campo"><label>ID de cliente</label><input type="text" name="google_propio_id" value="{{ $appPropiaId }}" placeholder="....apps.googleusercontent.com"></div>
+                <div class="campo"><label>Secreto del cliente</label><input type="password" name="google_propio_secreto" autocomplete="off"></div>
+                <div class="acciones"><button class="btn sec chico">Usar esta aplicación</button>
+                    @if ($appPropia)<button class="btn peligro chico" name="quitar" value="1" formnovalidate>Volver a la de HB</button>@endif</div>
+            </form>
+        </details>
     </div>
 
     {{-- ---------- 2. Clave de cifrado ---------- --}}

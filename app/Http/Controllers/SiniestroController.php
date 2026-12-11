@@ -32,11 +32,11 @@ class SiniestroController extends Controller
     public function create(Request $request)
     {
         $jugador = $request->filled('jugador') ? Jugador::find($request->query('jugador')) : null;
-        $poliza = $jugador?->polizaVigente();
+        $cobertura = $jugador?->coberturaVigente();
 
         return view('siniestros.create', [
             'jugador' => $jugador,
-            'poliza' => $poliza,
+            'cobertura' => $cobertura,
             'aseguradoras' => Aseguradora::orderBy('nombre')->get(),
         ]);
     }
@@ -184,7 +184,7 @@ class SiniestroController extends Controller
     // ---------- Legajo para pedir el reintegro ----------
     public function legajo(Siniestro $siniestro)
     {
-        $siniestro->load(['jugador.tutores', 'jugador.polizas.aseguradora', 'aseguradora', 'adjuntos', 'atenciones.adjuntos', 'atenciones.profesional', 'gastos.adjuntos', 'gastos.atencion']);
+        $siniestro->load(['jugador.tutores', 'jugador.coberturas.poliza.aseguradora', 'aseguradora', 'adjuntos', 'atenciones.adjuntos', 'atenciones.profesional', 'gastos.adjuntos', 'gastos.atencion']);
 
         return view('siniestros.legajo', ['s' => $siniestro, 'totalGastos' => (float) $siniestro->gastos->sum('monto')]);
     }
@@ -195,7 +195,7 @@ class SiniestroController extends Controller
         if (! class_exists(\ZipArchive::class)) {
             return back()->with('error', 'El servidor no tiene habilitada la extensión ZIP de PHP. Usá "Ver legajo" e imprimilo en PDF.');
         }
-        $siniestro->load(['jugador.tutores', 'jugador.polizas.aseguradora', 'aseguradora', 'adjuntos', 'atenciones.adjuntos', 'atenciones.profesional', 'gastos.adjuntos', 'gastos.atencion']);
+        $siniestro->load(['jugador.tutores', 'jugador.coberturas.poliza.aseguradora', 'aseguradora', 'adjuntos', 'atenciones.adjuntos', 'atenciones.profesional', 'gastos.adjuntos', 'gastos.atencion']);
 
         $nombre = 'Legajo_siniestro_'.$siniestro->id.'_'.Str::slug($siniestro->jugador->apellido.' '.$siniestro->jugador->nombre).'.zip';
         $tmp = tempnam(sys_get_temp_dir(), 'leg');

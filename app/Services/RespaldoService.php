@@ -26,9 +26,32 @@ use Throwable;
 class RespaldoService
 {
     // ---------- Estado de la configuración ----------
+    /**
+     * Credenciales de la aplicación de Google: la propia del club (si la cargó) o la de HB.
+     *
+     * @return array{id:string, secreto:string, propia:bool}
+     */
+    public function credenciales(): array
+    {
+        $id = trim((string) cfg('google_propio_id', ''));
+        if ($id !== '') {
+            try {
+                $secreto = cfg('google_propio_secreto') ? Crypt::decryptString(cfg('google_propio_secreto')) : '';
+            } catch (Throwable) {
+                $secreto = '';
+            }
+
+            return ['id' => $id, 'secreto' => $secreto, 'propia' => true];
+        }
+
+        return ['id' => (string) config('respaldos.google.client_id'), 'secreto' => (string) config('respaldos.google.client_secret'), 'propia' => false];
+    }
+
     public function googleConfigurado(): bool
     {
-        return (bool) config('respaldos.google.client_id') && (bool) config('respaldos.google.client_secret');
+        $c = $this->credenciales();
+
+        return $c['id'] !== '' && $c['secreto'] !== '';
     }
 
     public function driveConectado(): bool
@@ -73,7 +96,9 @@ class RespaldoService
             throw new RuntimeException('No se puede leer la conexión con Google Drive (cambió la APP_KEY). Volvé a conectar Google Drive con la misma cuenta.');
         }
 
-        return new ClienteDrive(config('respaldos.google.client_id'), config('respaldos.google.client_secret'), $token);
+        $c = $this->credenciales();
+
+        return new ClienteDrive($c['id'], $c['secreto'], $token);
     }
 
     /** Carpetas en Drive (las crea si no existen o si alguien las borró). @return array{raiz:string, base:string, adjuntos:string} */
@@ -333,7 +358,9 @@ class RespaldoService
             // 2) La base
             $conexion = config('database.connections.'.config('database.default'));
             try {
-                $sentencias = ImportarSql::desdeConfig($conexion)->importar($gz);
+                $importador = ImportarSql::desdeConfig($conexion);
+                $importador->vaciar();
+                $sentencias = $importador->importar($gz);
             } catch (Throwable $e) {
                 // Se cortó a la mitad: volver a dejar la base como estaba, con la copia previa
                 report($e);
@@ -343,7 +370,9 @@ class RespaldoService
                         throw new RuntimeException('no está la copia previa');
                     }
                     [$gzPrevia] = $this->extraerZip($zipRescate, $this->dirRestaurar());
-                    ImportarSql::desdeConfig($conexion)->importar($gzPrevia);
+                    $rescate = ImportarSql::desdeConfig($conexion);
+                    $rescate->vaciar();
+                    $rescate->importar($gzPrevia);
                     $this->reponerConservado($config, $historial, $indice);
                 } catch (Throwable $e2) {
                     report($e2);

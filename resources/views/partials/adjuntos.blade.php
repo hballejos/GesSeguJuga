@@ -14,12 +14,12 @@
                 {{ \Illuminate\Support\Str::limit($a->nombre_original, 40) }}<br>
                 <small>{{ $a->tamanoTexto() }} ·
                     <a href="{{ route('adjuntos.descargar', $a) }}">Descargar</a></small>
-                @admin
+                @if ($a->puedeEliminar(auth()->user()))
                     <form method="POST" action="{{ route('adjuntos.destroy', $a) }}" data-confirmar="¿Eliminar este archivo?" style="margin-top:4px">
                         @csrf @method('DELETE')
                         <button class="btn peligro chico">Eliminar</button>
                     </form>
-                @endadmin
+                @endif
             </div>
         @endforeach
     </div>

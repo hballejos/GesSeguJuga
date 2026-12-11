@@ -36,13 +36,19 @@ class AppServiceProvider extends ServiceProvider
             'atencion' => \App\Models\Atencion::class,
             'gasto' => \App\Models\GastoSiniestro::class,
             'pago' => \App\Models\Pago::class,
+            'poliza' => \App\Models\Poliza::class,
+            'jugador' => \App\Models\Jugador::class,
         ]);
 
-        // Permisos
-        Gate::define('configurar', fn ($u) => $u->rol === 'admin');
-        Gate::define('eliminar', fn ($u) => $u->rol === 'admin');
-        Gate::define('gestionar', fn ($u) => in_array($u->rol, ['admin', 'administrativo'], true));
+        // Correo saliente configurado desde el sistema (si la base todavía no existe, se ignora)
+        try {
+            \App\Support\Correo::aplicar();
+        } catch (\Throwable) {
+        }
 
-        Blade::if('admin', fn () => auth()->check() && auth()->user()->rol === 'admin');
+        // Permisos por perfil: @can('jugadores.editar') en las vistas, ->middleware('permiso:...') en las rutas
+        Gate::before(fn ($u, string $permiso) => \App\Support\Permisos::existe($permiso) ? $u->puede($permiso) : null);
+
+        Blade::if('admin', fn () => auth()->check() && auth()->user()->esAdmin());
     }
 }

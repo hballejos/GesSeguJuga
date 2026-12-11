@@ -171,4 +171,33 @@ document.addEventListener('DOMContentLoaded', function () {
       }, 250);
     });
   });
+
+  // Marcar todos: <input type="checkbox" data-todos="grupo"> marca los <input data-grupo="grupo">
+  // y <span data-contador="form-id"> muestra cuántos hay marcados en ese formulario
+  var contar = function () {
+    document.querySelectorAll('[data-contador]').forEach(function (s) {
+      var f = document.getElementById(s.getAttribute('data-contador'));
+      if (f) s.textContent = f.querySelectorAll('input[data-grupo]:checked').length;
+    });
+  };
+  document.querySelectorAll('input[data-todos]').forEach(function (t) {
+    t.addEventListener('change', function () {
+      document.querySelectorAll('input[data-grupo="' + t.getAttribute('data-todos') + '"]').forEach(function (c) { c.checked = t.checked; });
+      contar();
+    });
+  });
+  document.querySelectorAll('input[data-grupo]').forEach(function (c) { c.addEventListener('change', contar); });
+  contar();
+
+  // Menú: los grupos recuerdan si quedaron abiertos o cerrados (el de la pantalla actual siempre abre)
+  var guardado = {};
+  try { guardado = JSON.parse(localStorage.getItem('menu-grupos') || '{}'); } catch (e) {}
+  document.querySelectorAll('details.grupo[data-menu]').forEach(function (d) {
+    var id = d.getAttribute('data-menu');
+    if (!d.hasAttribute('data-activo') && guardado[id] !== undefined) d.open = guardado[id];
+    d.addEventListener('toggle', function () {
+      guardado[id] = d.open;
+      try { localStorage.setItem('menu-grupos', JSON.stringify(guardado)); } catch (e) {}
+    });
+  });
 });

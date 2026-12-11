@@ -11,7 +11,6 @@ use RuntimeException;
  */
 class ClienteDrive
 {
-    public const ALCANCE = 'https://www.googleapis.com/auth/drive.file openid email';
     private const PEDAZO = 8388608; // 8 MB por pedido al subir
 
     private ?string $acceso = null;
@@ -28,52 +27,79 @@ class ClienteDrive
     public static function urlsPorDefecto(): array
     {
         return [
-            'auth' => 'https://accounts.google.com/o/oauth2/v2/auth',
             'token' => 'https://oauth2.googleapis.com/token',
+            'device' => 'https://oauth2.googleapis.com/device/code',
             'api' => 'https://www.googleapis.com/drive/v3',
             'upload' => 'https://www.googleapis.com/upload/drive/v3',
         ];
     }
 
-    // ---------- Conexión (OAuth) ----------
-    public static function urlAutorizacion(string $clientId, string $redirect, string $estado, array $urls = []): string
+    // ---------- Conexión con código (google.com/device): no depende del dominio de cada instalación ----------
+    public const ALCANCE = 'https://www.googleapis.com/auth/drive.file openid email';
+
+    /**
+     * Pide un código para que la persona lo escriba en google.com/device.
+     *
+     * @return array{device_code:string, user_code:string, verification_url:string, expires_in:int, interval:int}
+     */
+    public static function pedirCodigo(string $clientId, array $urls = []): array
     {
         $urls += self::urlsPorDefecto();
+        $r = self::pedido('POST', $urls['device'], [], http_build_query(['client_id' => $clientId, 'scope' => self::ALCANCE]),
+            ['Content-Type: application/x-www-form-urlencoded']);
+        $j = self::json($r, 'Google no dio el código de conexión');
+        if (empty($j['device_code']) || empty($j['user_code'])) {
+            throw new RuntimeException('Google no dio el código de conexión.');
+        }
 
-        return $urls['auth'].'?'.http_build_query([
-            'client_id' => $clientId,
-            'redirect_uri' => $redirect,
-            'response_type' => 'code',
-            'scope' => self::ALCANCE,
-            'access_type' => 'offline',
-            'prompt' => 'consent',
-            'include_granted_scopes' => 'true',
-            'state' => $estado,
-        ]);
+        return [
+            'device_code' => $j['device_code'],
+            'user_code' => $j['user_code'],
+            'verification_url' => $j['verification_url'] ?? $j['verification_uri'] ?? 'https://www.google.com/device',
+            'expires_in' => (int) ($j['expires_in'] ?? 1800),
+            'interval' => max(3, (int) ($j['interval'] ?? 5)),
+        ];
     }
 
-    /** Canjea el código que devuelve Google por un token permanente. @return array{refresh_token:string, email:?string} */
-    public static function canjearCodigo(string $clientId, string $secreto, string $codigo, string $redirect, array $urls = []): array
+    /**
+     * Pregunta si la persona ya aceptó en google.com/device.
+     *
+     * @return array{estado:string, refresh_token?:string, email?:?string}  estado: ok | pendiente | lento | denegado | vencido
+     */
+    public static function consultarCodigo(string $clientId, string $secreto, string $deviceCode, array $urls = []): array
     {
         $urls += self::urlsPorDefecto();
         $r = self::pedido('POST', $urls['token'], [], http_build_query([
-            'code' => $codigo,
             'client_id' => $clientId,
             'client_secret' => $secreto,
-            'redirect_uri' => $redirect,
-            'grant_type' => 'authorization_code',
+            'device_code' => $deviceCode,
+            'grant_type' => 'urn:ietf:params:oauth:grant-type:device_code',
         ]), ['Content-Type: application/x-www-form-urlencoded']);
-        $json = self::json($r, 'Google no aceptó la conexión');
-        if (empty($json['refresh_token'])) {
+        $j = json_decode($r['cuerpo'], true) ?: [];
+        if ($r['codigo'] >= 400 || isset($j['error'])) {
+            return ['estado' => match ($j['error'] ?? '') {
+                'authorization_pending' => 'pendiente',
+                'slow_down' => 'lento',
+                'access_denied' => 'denegado',
+                'expired_token' => 'vencido',
+                default => throw new RuntimeException('Google no aceptó la conexión: '.($j['error_description'] ?? $j['error'] ?? 'error '.$r['codigo'])),
+            }];
+        }
+        if (empty($j['refresh_token'])) {
             throw new RuntimeException('Google no devolvió un permiso permanente. Quitá el acceso de "Gestión de Clubes" en tu cuenta de Google y volvé a conectar.');
         }
-        $email = null;
-        if (! empty($json['id_token']) && count($p = explode('.', $json['id_token'])) === 3) {
-            $datos = json_decode(base64_decode(strtr($p[1], '-_', '+/')), true);
-            $email = $datos['email'] ?? null;
-        }
 
-        return ['refresh_token' => $json['refresh_token'], 'email' => $email];
+        return ['estado' => 'ok', 'refresh_token' => $j['refresh_token'], 'email' => self::emailDeIdToken($j['id_token'] ?? null)];
+    }
+
+    private static function emailDeIdToken(?string $idToken): ?string
+    {
+        if (! $idToken || count($p = explode('.', $idToken)) !== 3) {
+            return null;
+        }
+        $datos = json_decode(base64_decode(strtr($p[1], '-_', '+/')), true);
+
+        return $datos['email'] ?? null;
     }
 
     // ---------- Operaciones ----------

@@ -15,6 +15,11 @@ class Aseguradora extends Model
 
     public function polizas(): HasMany
     {
-        return $this->hasMany(Poliza::class);
+        return $this->hasMany(Poliza::class)->orderBy('nombre');
+    }
+
+    public function coberturas(): HasMany
+    {
+        return $this->hasMany(Cobertura::class);
     }
 }

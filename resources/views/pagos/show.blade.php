@@ -61,7 +61,7 @@
     </div>
 </div>
 
-@admin
+@can('cuotas.anular')
     @unless ($pago->anulado)
         <div class="panel">
             <h2>Anular recibo</h2>
@@ -72,5 +72,5 @@
             </form>
         </div>
     @endunless
-@endadmin
+@endcan
 @endsection

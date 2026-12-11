@@ -56,11 +56,11 @@
             <div class="campo"><label>Detalle</label><textarea name="detalle" style="min-height:180px" required>{{ $s->detalle }}</textarea></div>
             <button class="btn">Guardar</button>
         </form>
-        @admin
+        @can('siniestros.eliminar')
             <form method="POST" action="{{ route('siniestros.destroy', $s) }}" data-confirmar="¿Eliminar el siniestro con TODAS sus atenciones, gastos y archivos? No se puede deshacer." style="margin-top:8px">
                 @csrf @method('DELETE') <button class="btn peligro chico">Eliminar siniestro</button>
             </form>
-        @endadmin
+        @endcan
     </details>
 
     <h3 style="margin-top:14px">Archivos del siniestro (ficha del partido, denuncia, fotos)</h3>
@@ -101,11 +101,11 @@
                     <div class="campo"><label>Detalle</label><textarea name="detalle">{{ $at->detalle }}</textarea></div>
                     <button class="btn chico">Guardar</button>
                 </form>
-                @admin
+                @can('siniestros.eliminar')
                     <form method="POST" action="{{ route('atenciones.destroy', $at) }}" data-confirmar="¿Eliminar esta atención y sus archivos?" style="margin-top:6px">
                         @csrf @method('DELETE') <button class="btn peligro chico">Eliminar atención</button>
                     </form>
-                @endadmin
+                @endcan
             </details>
         </div>
     @empty
@@ -142,7 +142,7 @@
     <h2>Gastos (pagados por el club contra factura)</h2>
     <p class="ayuda" style="margin-top:-6px">Estos gastos arman el legajo para pedir el reintegro. <b>No se cuentan en Caja.</b></p>
     <div class="tabla-env"><table>
-        <thead><tr><th>Fecha</th><th>Concepto</th><th>Proveedor</th><th>Comprobante</th><th>Atención</th><th class="num">Monto</th><th>Archivo</th>@admin<th></th>@endadmin</tr></thead>
+        <thead><tr><th>Fecha</th><th>Concepto</th><th>Proveedor</th><th>Comprobante</th><th>Atención</th><th class="num">Monto</th><th>Archivo</th>@can('siniestros.eliminar')<th></th>@endcan</tr></thead>
         <tbody>
         @forelse ($s->gastos as $g)
             <tr>
@@ -165,9 +165,9 @@
                         </form>
                     </details>
                 </td>
-                @admin
+                @can('siniestros.eliminar')
                     <td><form method="POST" action="{{ route('gastos.destroy', $g) }}" data-confirmar="¿Eliminar este gasto y su comprobante?">@csrf @method('DELETE')<button class="btn peligro chico">×</button></form></td>
-                @endadmin
+                @endcan
             </tr>
         @empty
             <tr><td colspan="8" class="suave">Sin gastos cargados.</td></tr>

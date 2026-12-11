@@ -82,7 +82,35 @@
         </div>
     </div>
 
+    <div class="panel">
+        <h2>Correo saliente <small class="suave">(para "olvidé mi contraseña")</small>
+            @if ($valores['correo_configurado'])<span class="cartel ok">configurado</span>@else<span class="cartel gris">sin configurar</span>@endif</h2>
+        <p class="ayuda" style="margin-top:0">Usá una casilla del dominio del club creada en el cPanel (Cuentas de correo → "Conectar dispositivos"
+            muestra el servidor y el puerto), o una de Gmail con "contraseña de aplicación". Si no se configura, el Administrador
+            puede igual blanquear contraseñas desde Usuarios.</p>
+        <div class="fila">
+            <div class="campo"><label>Servidor SMTP</label><input type="text" name="correo_host" value="{{ old('correo_host', $valores['correo_host']) }}" placeholder="mail.club.com.ar"></div>
+            <div class="campo"><label>Seguridad</label><select name="correo_seguridad">
+                <option value="tls" @selected(old('correo_seguridad', $valores['correo_seguridad']) !== 'ssl')>TLS (puerto 587)</option>
+                <option value="ssl" @selected(old('correo_seguridad', $valores['correo_seguridad']) === 'ssl')>SSL (puerto 465)</option>
+            </select></div>
+            <div class="campo"><label>Puerto</label><input type="number" name="correo_puerto" value="{{ old('correo_puerto', $valores['correo_puerto']) }}" placeholder="587"></div>
+        </div>
+        <div class="fila">
+            <div class="campo"><label>Usuario (email de la casilla)</label><input type="text" name="correo_usuario" value="{{ old('correo_usuario', $valores['correo_usuario']) }}" autocomplete="off"></div>
+            <div class="campo"><label>Contraseña de la casilla</label><input type="password" name="correo_clave" autocomplete="new-password"
+                    placeholder="{{ $valores['correo_tiene_clave'] ? '•••••••• (guardada; dejar vacío para no cambiar)' : '' }}"></div>
+            <div class="campo"><label>Remitente (si es distinto del usuario)</label><input type="email" name="correo_remitente" value="{{ old('correo_remitente', $valores['correo_remitente']) }}"></div>
+            <div class="campo"><label>Nombre del remitente</label><input type="text" name="correo_nombre" value="{{ old('correo_nombre', $valores['correo_nombre']) }}" placeholder="{{ \App\Support\Marca::nombreClub() }}"></div>
+        </div>
+        @if ($valores['correo_tiene_clave'])<label class="check"><input type="checkbox" name="correo_quitar_clave" value="1"> Borrar la contraseña guardada</label>@endif
+    </div>
+
     <button class="btn">Guardar</button>
+</form>
+
+<form method="POST" action="{{ route('config.correo.probar') }}" style="margin-top:10px" class="inline">
+    @csrf <button class="btn sec chico">Mandarme un correo de prueba</button>
 </form>
 
 @if ($logo)

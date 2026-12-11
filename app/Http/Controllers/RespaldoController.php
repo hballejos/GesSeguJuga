@@ -39,7 +39,8 @@ class RespaldoController extends Controller
             'historial' => Respaldo::with('usuario')->latest('id')->limit(40)->get(),
             'estado' => $this->servicio->estado(),
             'cron' => $this->comandoCron(),
-            'redirect' => route('respaldos.google.callback'),
+            'appPropia' => $this->servicio->credenciales()['propia'],
+            'appPropiaId' => cfg('google_propio_id'),
         ]);
     }
 
@@ -81,32 +82,53 @@ class RespaldoController extends Controller
             : 'Clave guardada.');
     }
 
+    /** Conexión con código: el sistema muestra un código y la persona lo escribe en google.com/device. */
     public function conectar(Request $request)
     {
-        abort_unless($this->servicio->googleConfigurado(), 404);
-        $estado = Str::random(40);
-        $request->session()->put('google_estado', $estado);
-
-        return redirect()->away(ClienteDrive::urlAutorizacion(config('respaldos.google.client_id'), route('respaldos.google.callback'), $estado));
-    }
-
-    public function callback(Request $request)
-    {
-        $esperado = $request->session()->pull('google_estado');
-        if ($request->filled('error')) {
-            return redirect()->route('respaldos.index')->with('error', 'No se conectó Google Drive: se canceló el permiso.');
-        }
-        if (! $esperado || ! hash_equals($esperado, (string) $request->query('state'))) {
-            return redirect()->route('respaldos.index')->with('error', 'La conexión con Google venció. Probá de nuevo.');
+        if (! $this->servicio->googleConfigurado()) {
+            return redirect()->route('respaldos.index')->with('error', 'La conexión con Google no está habilitada en esta instalación.');
         }
         try {
-            $r = ClienteDrive::canjearCodigo(
-                config('respaldos.google.client_id'), config('respaldos.google.client_secret'),
-                (string) $request->query('code'), route('respaldos.google.callback'),
-            );
+            $c = ClienteDrive::pedirCodigo($this->servicio->credenciales()['id']);
         } catch (Throwable $e) {
             return redirect()->route('respaldos.index')->with('error', $e->getMessage());
         }
+        $request->session()->put('google_dispositivo', [
+            'device_code' => $c['device_code'],
+            'vence' => now()->addSeconds($c['expires_in'])->timestamp,
+            'intervalo' => $c['interval'],
+        ]);
+
+        return view('config.respaldos_google', [
+            'codigo' => $c['user_code'],
+            'url' => $c['verification_url'],
+            'intervalo' => $c['interval'],
+            'minutos' => intdiv($c['expires_in'], 60),
+        ]);
+    }
+
+    /** La pantalla del código pregunta cada unos segundos si ya se aceptó en Google (JSON). */
+    public function verificar(Request $request)
+    {
+        $d = $request->session()->get('google_dispositivo');
+        if (! $d || now()->timestamp > $d['vence']) {
+            return response()->json(['estado' => 'vencido', 'mensaje' => 'El código venció. Pedí uno nuevo.']);
+        }
+        $c = $this->servicio->credenciales();
+        try {
+            $r = ClienteDrive::consultarCodigo($c['id'], $c['secreto'], $d['device_code']);
+        } catch (Throwable $e) {
+            return response()->json(['estado' => 'error', 'mensaje' => $e->getMessage()]);
+        }
+        if ($r['estado'] !== 'ok') {
+            return response()->json(['estado' => $r['estado'], 'mensaje' => match ($r['estado']) {
+                'denegado' => 'No se dio el permiso en Google. Podés intentar de nuevo.',
+                'vencido' => 'El código venció. Pedí uno nuevo.',
+                default => 'Esperando que aceptes en Google…',
+            }]);
+        }
+
+        $request->session()->forget('google_dispositivo');
         $cuentaAnterior = cfg('google_email');
         Configuracion::guardar('google_token', Crypt::encryptString($r['refresh_token']));
         Configuracion::guardar('google_email', $r['email'] ?? '');
@@ -115,8 +137,32 @@ class RespaldoController extends Controller
                 Configuracion::guardar($k, '');
             }
         }
+        $request->session()->flash('ok', 'Google Drive conectado'.($r['email'] ? ' con '.$r['email'] : '').'. Ahora cargá la clave de cifrado y activá las copias.');
 
-        return redirect()->route('respaldos.index')->with('ok', 'Google Drive conectado'.($r['email'] ? ' con '.$r['email'] : '').'.');
+        return response()->json(['estado' => 'ok', 'redirect' => route('respaldos.index')]);
+    }
+
+    /** Opción avanzada: el club usa su propia aplicación de Google en lugar de la de HB. */
+    public function aplicacionPropia(Request $request)
+    {
+        if ($request->boolean('quitar')) {
+            Configuracion::guardar('google_propio_id', '');
+            Configuracion::guardar('google_propio_secreto', '');
+        } else {
+            $d = $request->validate([
+                'google_propio_id' => ['required', 'string', 'max:200', 'regex:/\.apps\.googleusercontent\.com$/'],
+                'google_propio_secreto' => ['required', 'string', 'max:200'],
+            ], ['google_propio_id.regex' => 'El ID de cliente termina en ".apps.googleusercontent.com".']);
+            Configuracion::guardar('google_propio_id', trim($d['google_propio_id']));
+            Configuracion::guardar('google_propio_secreto', Crypt::encryptString(trim($d['google_propio_secreto'])));
+        }
+        // Con otra aplicación, la conexión anterior ya no sirve
+        Configuracion::guardar('google_token', '');
+        Configuracion::guardar('respaldo_drive_activo', '0');
+
+        return back()->with('ok', $request->boolean('quitar')
+            ? 'Se volvió a la aplicación de Google de HB Tecnología. Conectá Google Drive de nuevo.'
+            : 'Aplicación de Google propia guardada. Conectá Google Drive de nuevo.');
     }
 
     public function desconectar()

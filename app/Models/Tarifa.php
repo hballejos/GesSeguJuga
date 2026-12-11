@@ -34,4 +34,19 @@ class Tarifa extends Model
 
         return 'General (todos)';
     }
+
+    /** Clave de "a quién se aplica" (misma actividad + categoría + rango de edad = misma tarifa en el tiempo). */
+    public function claveAplica(): string
+    {
+        return $this->actividad_id.'|'.($this->categoria_id ?? '').'|'.($this->edad_desde ?? '').'|'.($this->edad_hasta ?? '');
+    }
+
+    /** La tarifa más reciente de cada actividad/categoría/rango (la que hay que aumentar). */
+    public static function actuales(): \Illuminate\Support\Collection
+    {
+        return static::with('actividad', 'categoria')->orderByDesc('vigente_desde')->orderByDesc('id')->get()
+            ->unique(fn ($t) => $t->claveAplica())
+            ->sortBy(fn ($t) => [$t->actividad?->nombre, $t->categoria_id ? 1 : ($t->edad_desde !== null ? 2 : 0), $t->categoria?->nombre, $t->edad_desde])
+            ->values();
+    }
 }

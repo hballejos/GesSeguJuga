@@ -17,7 +17,7 @@
             @if ($jugador->fecha_nacimiento) · {{ fecha($jugador->fecha_nacimiento) }} ({{ $jugador->edad() }} años) @endif
         </span>
         <div style="margin-top:6px">
-            @include('partials.seguro', ['tiene' => $tieneSeguro])
+            @include('partials.seguro', ['s' => $seguro])
             @if ($deuda > 0)
                 <span class="cartel mal">DEBE {{ pesos($deuda) }}</span>
             @else
@@ -27,6 +27,7 @@
             @if ($jugador->exento) <span class="cartel azul">EXENTO DE CUOTA</span> @endif
             @if ((float) $jugador->descuento_pct > 0) <span class="cartel azul">{{ rtrim(rtrim(number_format($jugador->descuento_pct, 2, ',', ''), '0'), ',') }}% descuento</span> @endif
         </div>
+        @can('jugadores.editar')
         <div class="acciones" style="margin-top:8px">
             <form method="POST" action="{{ route('jugadores.foto.guardar', $jugador) }}" enctype="multipart/form-data" class="inline" id="form-foto">
                 @csrf
@@ -36,26 +37,27 @@
                 </label>
             </form>
             <button type="button" class="btn sec chico" data-camara="{{ route('jugadores.foto.guardar', $jugador) }}">Sacar foto con la cámara</button>
-            @admin
+            @can('jugadores.eliminar')
                 @if ($jugador->foto)
                     <form method="POST" action="{{ route('jugadores.foto.quitar', $jugador) }}" class="inline" data-confirmar="¿Quitar la foto del jugador?">
                         @csrf @method('DELETE') <button class="btn peligro chico">Quitar foto</button>
                     </form>
                 @endif
-            @endadmin
+            @endcan
         </div>
+        @endcan
         </div>
     </div>
     <div class="acciones">
-        <a class="btn" href="{{ route('pagos.create', $jugador) }}">Cobrar</a>
-        <a class="btn sec" href="{{ route('jugadores.edit', $jugador) }}">Editar datos</a>
+        @can('cuotas.cobrar')<a class="btn" href="{{ route('pagos.create', $jugador) }}">Cobrar</a>@endcan
+        @can('jugadores.editar')<a class="btn sec" href="{{ route('jugadores.edit', $jugador) }}">Editar datos</a>@endcan
         <a class="btn sec" href="{{ route('jugadores.ficha', $jugador) }}" target="_blank">Ficha para imprimir</a>
-        <a class="btn sec" href="{{ route('siniestros.create', ['jugador' => $jugador->id]) }}">Cargar siniestro</a>
-        @admin
+        @can('siniestros.editar')<a class="btn sec" href="{{ route('siniestros.create', ['jugador' => $jugador->id]) }}">Cargar siniestro</a>@endcan
+        @can('jugadores.eliminar')
             <form method="POST" action="{{ route('jugadores.destroy', $jugador) }}" class="inline" data-confirmar="¿Eliminar definitivamente a este jugador? (si tiene recibos no se puede: dalo de baja)">
                 @csrf @method('DELETE') <button class="btn peligro">Eliminar</button>
             </form>
-        @endadmin
+        @endcan
     </div>
 </div>
 
@@ -108,6 +110,7 @@
         @empty
             <p class="suave">No tiene tutores cargados.</p>
         @endforelse
+        @can('jugadores.editar')
         <details>
             <summary>+ Agregar tutor</summary>
             <form method="POST" action="{{ route('jugadores.tutores.store', $jugador) }}">
@@ -127,6 +130,7 @@
                 <button class="btn chico">Agregar</button>
             </form>
         </details>
+        @endcan
     </div>
 </div>
 
@@ -158,16 +162,17 @@
                         <label class="check"><input type="checkbox" name="activa" value="1" @checked($i->activa)> Activa (genera cuota)</label>
                         <div style="margin-top:8px"><button class="btn chico">Guardar</button></div>
                     </form>
-                    @admin
+                    @can('jugadores.eliminar')
                         <form method="POST" action="{{ route('inscripciones.destroy', $i) }}" data-confirmar="¿Eliminar esta actividad del jugador?" style="margin-top:6px">
                             @csrf @method('DELETE') <button class="btn peligro chico">Eliminar</button>
                         </form>
-                    @endadmin
+                    @endcan
                 </details>
             </div>
         @empty
             <p class="suave">No está inscripto en ninguna actividad.</p>
         @endforelse
+        @can('jugadores.editar')
         <details>
             <summary>+ Agregar actividad</summary>
             <form method="POST" action="{{ route('jugadores.inscripciones.store', $jugador) }}">
@@ -191,63 +196,100 @@
                 <button class="btn chico">Agregar</button>
             </form>
         </details>
+        @endcan
     </div>
 
     {{-- ---------- Seguros ---------- --}}
     <div class="panel">
-        <h2>Seguro @include('partials.seguro', ['tiene' => $tieneSeguro])</h2>
-        @forelse ($jugador->polizas as $p)
-            <div style="padding:6px 0;border-bottom:1px solid var(--borde)">
-                <b>{{ $p->aseguradora->nombre }}</b> @if ($p->numero) · Póliza {{ $p->numero }} @endif
-                <div>{{ fecha($p->desde) }} al {{ fecha($p->hasta) }}
-                    @if ($p->estaVigente()) <span class="cartel ok">vigente</span>
-                    @elseif ($p->hasta->isPast()) <span class="cartel gris">vencida</span>
-                    @else <span class="cartel aviso">futura</span> @endif
+        <h2>Seguro @include('partials.seguro', ['s' => $seguro])</h2>
+        @if ($seguro['detalle'])<p class="ayuda" style="margin-top:0">{{ $seguro['detalle'] }}.</p>@endif
+
+        @if ($requeridas->isNotEmpty())
+            <p style="margin:0 0 6px"><b>Pólizas que le corresponden por sus actividades:</b></p>
+            @foreach ($requeridas as $p)
+                <div>{{ $p->titulo() }}
+                    @if ($p->cubierto) <span class="cartel ok">asegurado</span>
+                    @else <span class="cartel aviso">alta pendiente</span> @endif
                 </div>
-                @if ($p->notas)<div class="suave">{{ $p->notas }}</div>@endif
-                <details>
-                    <summary>Editar</summary>
-                    <form method="POST" action="{{ route('polizas.update', $p) }}">
-                        @csrf @method('PUT')
-                        <div class="fila">
-                            <div class="campo"><label>Aseguradora</label><select name="aseguradora_id">
-                                @foreach ($aseguradoras as $a)<option value="{{ $a->id }}" @selected($p->aseguradora_id === $a->id)>{{ $a->nombre }}</option>@endforeach
-                            </select></div>
-                            <div class="campo"><label>N° póliza</label><input type="text" name="numero" value="{{ $p->numero }}"></div>
-                            <div class="campo"><label>Desde</label><input type="date" name="desde" value="{{ $p->desde->format('Y-m-d') }}" required></div>
-                            <div class="campo"><label>Hasta</label><input type="date" name="hasta" value="{{ $p->hasta->format('Y-m-d') }}" required></div>
-                        </div>
-                        <div class="campo"><label>Notas</label><input type="text" name="notas" value="{{ $p->notas }}"></div>
-                        <button class="btn chico">Guardar</button>
-                    </form>
-                    @admin
-                        <form method="POST" action="{{ route('polizas.destroy', $p) }}" data-confirmar="¿Eliminar esta póliza?" style="margin-top:6px">
-                            @csrf @method('DELETE') <button class="btn peligro chico">Eliminar</button>
+            @endforeach
+        @elseif ($jugador->inscripciones->where('activa', true)->isNotEmpty())
+            <p class="suave">Sus actividades no tienen póliza asignada (se configura en Configuración → Aseguradoras).</p>
+        @endif
+
+        <h3 style="margin-top:14px">Historial</h3>
+        @forelse ($jugador->coberturas as $c)
+            <div style="padding:6px 0;border-bottom:1px solid var(--borde)">
+                <b>{{ $c->nombrePoliza() ?: 'Póliza' }}</b>
+                <div>Alta {{ $c->alta ? fecha($c->alta) : '—' }}
+                    @if ($c->baja) · Baja {{ fecha($c->baja) }} @endif
+                    @if ($c->estaVigente()) <span class="cartel ok">asegurado</span>
+                    @elseif ($c->baja && $c->baja->isPast()) <span class="cartel gris">dado de baja</span>
+                    @else <span class="cartel aviso">desde {{ fecha($c->alta) }}</span> @endif
+                </div>
+                @if ($c->notas)<div class="suave">{{ $c->notas }}</div>@endif
+                @can('seguros.gestionar')
+                <div class="acciones" style="margin-top:4px">
+                    @if (! $c->baja)
+                        <details>
+                            <summary>Dar de baja</summary>
+                            <form method="POST" action="{{ route('coberturas.baja', $c) }}" class="filtros">
+                                @csrf
+                                <div><label>Fecha de baja</label><input type="date" name="baja" value="{{ now()->format('Y-m-d') }}" required></div>
+                                <div><button class="btn peligro chico">Dar de baja</button></div>
+                            </form>
+                        </details>
+                    @endif
+                    <details>
+                        <summary>Corregir</summary>
+                        <form method="POST" action="{{ route('coberturas.update', $c) }}">
+                            @csrf @method('PUT')
+                            <div class="fila">
+                                <div class="campo"><label>Alta</label><input type="date" name="alta" value="{{ $c->alta?->format('Y-m-d') }}" required></div>
+                                <div class="campo"><label>Baja</label><input type="date" name="baja" value="{{ $c->baja?->format('Y-m-d') }}"></div>
+                            </div>
+                            <div class="campo"><label>Notas</label><input type="text" name="notas" value="{{ $c->notas }}"></div>
+                            <button class="btn chico">Guardar</button>
                         </form>
-                    @endadmin
-                </details>
+                        @can('seguros.eliminar')
+                            <form method="POST" action="{{ route('coberturas.destroy', $c) }}" data-confirmar="¿Eliminar este registro de seguro? (solo si fue un error de carga)" style="margin-top:6px">
+                                @csrf @method('DELETE') <button class="btn peligro chico">Eliminar</button>
+                            </form>
+                        @endcan
+                    </details>
+                </div>
+                @endcan
             </div>
         @empty
-            <p class="suave">No tiene pólizas cargadas.</p>
+            <p class="suave">Nunca fue dado de alta en un seguro.</p>
         @endforelse
-        <details @if (! $tieneSeguro) open @endif>
-            <summary>+ Cargar póliza / renovación</summary>
-            <form method="POST" action="{{ route('jugadores.polizas.store', $jugador) }}">
-                @csrf
-                <div class="fila">
-                    <div class="campo"><label>Aseguradora *</label><select name="aseguradora_id" required>
-                        <option value="">—</option>
-                        @foreach ($aseguradoras as $a)<option value="{{ $a->id }}">{{ $a->nombre }}</option>@endforeach
+
+        @if ($polizas->isNotEmpty() && auth()->user()->can('seguros.gestionar'))
+            <details @if ($seguro['codigo'] === 'sin' && $requeridas->isEmpty()) open @endif>
+                <summary>+ Dar de alta en una póliza</summary>
+                <form method="POST" action="{{ route('coberturas.store', $jugador) }}" class="filtros">
+                    @csrf
+                    <div style="flex:1"><label>Póliza</label><select name="poliza_id" required>
+                        @foreach ($polizas as $p)<option value="{{ $p->id }}" @selected($requeridas->firstWhere('cubierto', false)?->id === $p->id)>{{ $p->titulo() }}</option>@endforeach
                     </select></div>
-                    <div class="campo"><label>N° póliza</label><input type="text" name="numero"></div>
-                    <div class="campo"><label>Desde *</label><input type="date" name="desde" required></div>
-                    <div class="campo"><label>Hasta *</label><input type="date" name="hasta" required></div>
-                </div>
-                <div class="campo"><label>Notas</label><input type="text" name="notas"></div>
-                <button class="btn chico">Guardar póliza</button>
-            </form>
-        </details>
+                    <div><label>Asegurado desde</label><input type="date" name="alta" value="{{ now()->format('Y-m-d') }}" required></div>
+                    <div><button class="btn chico">Dar de alta</button></div>
+                </form>
+                <p class="ayuda">Para varios jugadores juntos usá <a href="{{ route('seguros.index') }}">Seguros → Altas pendientes</a>.</p>
+            </details>
+        @else
+            <p class="ayuda">Primero cargá las pólizas en <a href="{{ route('aseguradoras.index') }}">Configuración → Aseguradoras</a>.</p>
+        @endif
     </div>
+</div>
+
+{{-- ---------- Documentos ---------- --}}
+<div class="panel">
+    <h2>Documentos</h2>
+    <p class="ayuda" style="margin-top:0">Ficha de alta firmada, DNI, carnet, apto médico, autorizaciones (PDF o fotos).</p>
+    @include('partials.adjuntos', ['adjuntos' => $jugador->adjuntos])
+    @can('jugadores.editar')
+        @include('partials.subir', ['tipo' => 'jugador', 'id' => $jugador->id, 'tipoDefecto' => 'Ficha de alta', 'tipos' => \App\Models\Adjunto::TIPOS_JUGADOR])
+    @endcan
 </div>
 
 {{-- ---------- Estado de cuenta ---------- --}}
@@ -260,11 +302,11 @@
             @elseif ($deuda > 0)
                 <span class="suave">(sin celular de tutor para WhatsApp)</span>
             @endif
-            <a class="btn chico" href="{{ route('pagos.create', $jugador) }}">Cobrar</a>
+            @can('cuotas.cobrar')<a class="btn chico" href="{{ route('pagos.create', $jugador) }}">Cobrar</a>@endcan
         </span>
     </h2>
     <div class="tabla-env"><table>
-        <thead><tr><th>Período</th><th>Concepto</th><th class="num">Monto</th><th class="num">Pagado</th><th class="num">Saldo</th><th>Estado</th>@admin<th></th>@endadmin</tr></thead>
+        <thead><tr><th>Período</th><th>Concepto</th><th class="num">Monto</th><th class="num">Pagado</th><th class="num">Saldo</th><th>Estado</th>@can('cuotas.anular')<th></th>@endcan</tr></thead>
         <tbody>
         @forelse ($jugador->cuotas->sortByDesc('periodo') as $c)
             <tr>
@@ -280,11 +322,11 @@
                         @default <span class="cartel mal">pendiente</span>
                     @endswitch
                 </td>
-                @admin
+                @can('cuotas.anular')
                     <td>@if ((float) $c->pagado == 0)
                         <form method="POST" action="{{ route('cuotas.destroy', $c) }}" data-confirmar="¿Eliminar este cargo?">@csrf @method('DELETE')<button class="btn peligro chico">×</button></form>
                     @endif</td>
-                @endadmin
+                @endcan
             </tr>
         @empty
             <tr><td colspan="7" class="suave">Sin cuotas generadas.</td></tr>
@@ -292,6 +334,7 @@
         </tbody>
         <tfoot><tr><td colspan="4">Deuda total</td><td class="num">{{ pesos($deuda) }}</td><td colspan="2"></td></tr></tfoot>
     </table></div>
+    @can('cuotas.cobrar')
     <details>
         <summary>+ Agregar cargo manual (matrícula, cuota atrasada, ajuste)</summary>
         <form method="POST" action="{{ route('cuotas.manual', $jugador) }}" class="filtros">
@@ -302,6 +345,7 @@
             <div><button class="btn chico">Agregar</button></div>
         </form>
     </details>
+    @endcan
 
     <h3 style="margin-top:16px">Pagos (ingresos)</h3>
     <div class="tabla-env"><table>

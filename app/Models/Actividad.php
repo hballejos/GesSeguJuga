@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Actividad extends Model
@@ -26,5 +27,10 @@ class Actividad extends Model
     public function inscripciones(): HasMany
     {
         return $this->hasMany(Inscripcion::class);
+    }
+
+    public function polizas(): BelongsToMany
+    {
+        return $this->belongsToMany(Poliza::class, 'actividad_poliza')->where('polizas.activa', true);
     }
 }

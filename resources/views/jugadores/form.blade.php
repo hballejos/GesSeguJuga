@@ -6,6 +6,7 @@
 <div class="encabezado">
     <h1>{{ $nuevo ? 'Nuevo jugador' : 'Editar: '.$jugador->nombre_completo }}</h1>
     <div class="acciones">
+        @if ($nuevo)<a class="btn sec" href="{{ route('jugadores.ficha-alta') }}" target="_blank">Ficha de alta en blanco</a>@endif
         <a class="btn sec" href="{{ $nuevo ? route('jugadores.index') : route('jugadores.show', $jugador) }}">Volver</a>
     </div>
 </div>
@@ -104,18 +105,11 @@
             </div>
             <div class="panel">
                 <h2>Seguro</h2>
-                <div class="campo"><label>Compañía de seguro</label>
-                    <select name="aseguradora_id">
-                        <option value="">— Sin seguro por ahora —</option>
-                        @foreach ($aseguradoras as $a)
-                            <option value="{{ $a->id }}" @selected(old('aseguradora_id') == $a->id)>{{ $a->nombre }}</option>
-                        @endforeach
-                    </select>
-                </div>
-                <div class="fila">
-                    <div class="campo"><label>N° de póliza</label><input type="text" name="poliza_numero" value="{{ old('poliza_numero') }}"></div>
-                    <div class="campo"><label>Desde</label><input type="date" name="poliza_desde" value="{{ old('poliza_desde') }}"></div>
-                    <div class="campo"><label>Hasta</label><input type="date" name="poliza_hasta" value="{{ old('poliza_hasta') }}"></div>
+                <p class="ayuda" style="margin-top:0">Al guardar, el jugador queda en <b>Seguros → Altas pendientes</b> de las pólizas que cubren su actividad,
+                    para mandarlo a la aseguradora con el resto.</p>
+                <div class="campo"><label>¿Ya está asegurado? Asegurado desde</label>
+                    <input type="date" name="asegurado_desde" value="{{ old('asegurado_desde') }}">
+                    <div class="ayuda">Completalo solo si ya lo diste de alta en la aseguradora. Queda asegurado en las pólizas de su actividad.</div>
                 </div>
             </div>
         </div>
@@ -123,4 +117,13 @@
 
     <button class="btn">Guardar</button>
 </form>
+
+@if ($jugador->exists)
+    <div class="panel" style="margin-top:16px">
+        <h2>Documentos</h2>
+        <p class="ayuda" style="margin-top:0">Ficha de alta firmada, DNI, carnet, apto médico, autorizaciones (PDF o fotos).</p>
+        @include('partials.adjuntos', ['adjuntos' => $jugador->adjuntos])
+        @include('partials.subir', ['tipo' => 'jugador', 'id' => $jugador->id, 'tipoDefecto' => 'Ficha de alta', 'tipos' => \App\Models\Adjunto::TIPOS_JUGADOR])
+    </div>
+@endif
 @endsection

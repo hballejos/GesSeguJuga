@@ -6,7 +6,9 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Support\Facades\DB;
+use App\Services\SegurosService;
 
 class Jugador extends Model
 {
@@ -14,14 +16,46 @@ class Jugador extends Model
 
     protected $fillable = [
         'nombre', 'apellido', 'dni', 'fecha_nacimiento', 'sexo', 'direccion', 'localidad',
-        'telefono', 'email', 'detalles', 'estado', 'exento', 'descuento_pct',
+        'telefono', 'email', 'detalles', 'estado', 'fecha_baja', 'exento', 'descuento_pct',
     ];
 
     protected $casts = [
         'fecha_nacimiento' => 'date',
+        'fecha_baja' => 'date',
         'exento' => 'boolean',
         'descuento_pct' => 'decimal:2',
     ];
+
+    /** Al pasar a "baja" se guarda la fecha (para los informes). */
+    protected static function booted(): void
+    {
+        static::saving(function (Jugador $j) {
+            if ($j->isDirty('estado') || ! $j->exists) {
+                $j->fecha_baja = $j->estado === 'baja' ? ($j->fecha_baja ?? now()->toDateString()) : null;
+            }
+        });
+    }
+
+    // ---------- Criterio único de mayúsculas (ver nombre_propio()) ----------
+    public function setNombreAttribute($v): void
+    {
+        $this->attributes['nombre'] = nombre_propio($v);
+    }
+
+    public function setApellidoAttribute($v): void
+    {
+        $this->attributes['apellido'] = nombre_propio($v);
+    }
+
+    public function setEmailAttribute($v): void
+    {
+        $this->attributes['email'] = $v === null ? null : mb_strtolower(trim($v));
+    }
+
+    public function setLocalidadAttribute($v): void
+    {
+        $this->attributes['localidad'] = nombre_propio($v);
+    }
 
     // ---------- Relaciones ----------
     public function tutores(): BelongsToMany
@@ -36,9 +70,15 @@ class Jugador extends Model
         return $this->hasMany(Inscripcion::class);
     }
 
-    public function polizas(): HasMany
+    public function coberturas(): HasMany
     {
-        return $this->hasMany(Poliza::class)->orderByDesc('hasta');
+        return $this->hasMany(Cobertura::class)->orderByRaw('baja IS NULL DESC')->orderByDesc('alta');
+    }
+
+    /** Documentos del jugador (carnet, DNI, ficha de alta, apto médico...). */
+    public function adjuntos(): MorphMany
+    {
+        return $this->morphMany(Adjunto::class, 'adjuntable')->latest();
     }
 
     public function cuotas(): HasMany
@@ -73,14 +113,53 @@ class Jugador extends Model
         return $this->fecha_nacimiento ? (int) $this->fecha_nacimiento->age : null;
     }
 
-    public function polizaVigente(): ?Poliza
+    /** Primera cobertura vigente (para mostrar "asegurado en ..."). */
+    public function coberturaVigente(): ?Cobertura
     {
-        return $this->polizas()->vigentes()->orderByDesc('hasta')->first();
+        return $this->coberturas()->vigentes()->with('poliza.aseguradora', 'aseguradora')->first();
     }
 
     public function tieneSeguro(): bool
     {
-        return $this->polizas()->vigentes()->exists();
+        return $this->coberturas()->vigentes()->exists();
+    }
+
+    /**
+     * Estado del seguro para los carteles:
+     *  ok      CON SEGURO
+     *  falta   CON SEGURO, pero le falta el alta en alguna póliza de otra actividad
+     *  baja    SEGURO DADO DE BAJA + fecha
+     *  sin     SIN SEGURO (con "alta pendiente" si tiene actividades con póliza)
+     *
+     * Usa las columnas de conResumen() si están; si no, consulta.
+     *
+     * @return array{codigo:string, texto:string, clase:string, detalle:?string}
+     */
+    public function resumenSeguro(): array
+    {
+        $vigentes = $this->getAttribute('coberturas_vigentes');
+        $faltan = $this->getAttribute('altas_faltantes');
+        $ultimaBaja = $this->getAttribute('ultima_baja');
+        if ($vigentes === null) {
+            $vigentes = $this->coberturas()->vigentes()->count();
+            $faltan = (int) (DB::table('jugadores')->where('jugadores.id', $this->id)
+                ->selectSub(SegurosService::faltantes()->selectRaw('COUNT(DISTINCT sap.poliza_id)'), 'n')->first()?->n ?? 0);
+            $ultimaBaja = $this->coberturas()->whereNotNull('baja')->max('baja');
+        }
+        $vigentes = (int) $vigentes;
+        $faltan = $this->estado === 'activo' ? (int) $faltan : 0;
+
+        if ($vigentes > 0 && $faltan === 0) {
+            return ['codigo' => 'ok', 'texto' => 'CON SEGURO', 'clase' => 'ok', 'detalle' => null];
+        }
+        if ($vigentes > 0) {
+            return ['codigo' => 'falta', 'texto' => 'FALTA ALTA', 'clase' => 'aviso', 'detalle' => 'Le falta el alta en '.$faltan.' póliza(s) de sus actividades'];
+        }
+        if ($ultimaBaja && $faltan === 0) {
+            return ['codigo' => 'baja', 'texto' => 'SEGURO DADO DE BAJA '.fecha($ultimaBaja), 'clase' => 'gris', 'detalle' => null];
+        }
+
+        return ['codigo' => 'sin', 'texto' => 'SIN SEGURO', 'clase' => 'mal', 'detalle' => $faltan > 0 ? 'Alta pendiente de enviar a la aseguradora' : null];
     }
 
     public function deuda(): float
@@ -116,7 +195,7 @@ class Jugador extends Model
         });
     }
 
-    /** Agrega las columnas "deuda" y "tiene_seguro" para listados. */
+    /** Agrega las columnas "deuda", "coberturas_vigentes", "altas_faltantes" y "ultima_baja" para listados. */
     public function scopeConResumen(Builder $q): Builder
     {
         $hoy = now()->toDateString();
@@ -127,9 +206,28 @@ class Jugador extends Model
                 'deuda'
             )
             ->selectSub(
-                Poliza::selectRaw('COUNT(*)')->whereColumn('polizas.jugador_id', 'jugadores.id')
-                    ->where('desde', '<=', $hoy)->where('hasta', '>=', $hoy),
-                'polizas_vigentes'
-            );
+                Cobertura::selectRaw('COUNT(*)')->whereColumn('coberturas.jugador_id', 'jugadores.id')
+                    ->where(fn ($a) => $a->whereNull('alta')->orWhere('alta', '<=', $hoy))
+                    ->where(fn ($b) => $b->whereNull('baja')->orWhere('baja', '>', $hoy)),
+                'coberturas_vigentes'
+            )
+            ->selectSub(SegurosService::faltantes()->selectRaw('COUNT(DISTINCT sap.poliza_id)'), 'altas_faltantes')
+            ->selectSub(Cobertura::selectRaw('MAX(baja)')->whereColumn('coberturas.jugador_id', 'jugadores.id'), 'ultima_baja');
+    }
+
+    /** Filtro por estado del seguro: con | sin | falta | baja */
+    public function scopeConSeguro(Builder $q, ?string $estado): Builder
+    {
+        $hoy = now()->toDateString();
+        $vigente = fn ($c) => $c->where(fn ($a) => $a->whereNull('alta')->orWhere('alta', '<=', $hoy))
+            ->where(fn ($b) => $b->whereNull('baja')->orWhere('baja', '>', $hoy));
+
+        return match ($estado) {
+            'con' => $q->whereHas('coberturas', $vigente),
+            'sin' => $q->whereDoesntHave('coberturas', $vigente),
+            'falta' => $q->where('estado', 'activo')->whereExists(SegurosService::faltantes()->selectRaw('1')),
+            'baja' => $q->whereDoesntHave('coberturas', $vigente)->whereHas('coberturas', fn ($c) => $c->whereNotNull('baja')),
+            default => $q,
+        };
     }
 }

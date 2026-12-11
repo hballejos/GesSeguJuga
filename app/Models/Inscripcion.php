@@ -10,13 +10,28 @@ class Inscripcion extends Model
 {
     protected $table = 'inscripciones';
 
-    protected $fillable = ['jugador_id', 'actividad_id', 'categoria_id', 'fecha_alta', 'activa', 'monto_especial'];
+    protected $fillable = ['jugador_id', 'actividad_id', 'categoria_id', 'fecha_alta', 'activa', 'fecha_baja', 'monto_especial'];
 
     protected $casts = [
         'fecha_alta' => 'date',
+        'fecha_baja' => 'date',
         'activa' => 'boolean',
         'monto_especial' => 'decimal:2',
     ];
+
+    /** Al desactivar una actividad se guarda la fecha de baja (para los informes). */
+    protected static function booted(): void
+    {
+        static::saving(function (Inscripcion $i) {
+            $activa = $i->getAttribute('activa'); // null = no se indicó (la base pone "activa")
+            if ($activa === null) {
+                return;
+            }
+            if (! $i->exists || $i->isDirty('activa')) {
+                $i->fecha_baja = $activa ? null : ($i->fecha_baja ?? now()->toDateString());
+            }
+        });
+    }
 
     public function jugador(): BelongsTo
     {

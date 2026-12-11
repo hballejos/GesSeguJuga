@@ -73,11 +73,11 @@
                             <label class="check"><input type="checkbox" name="activo" value="1" @checked($p->activo)> Activo</label>
                             <button class="btn chico" style="margin-top:6px">Guardar</button>
                         </form>
-                        @admin
+                        @can('profesionales.gestionar')
                             <form method="POST" action="{{ route('profesionales.destroy', $p) }}" data-confirmar="¿Eliminar a {{ $p->nombre_completo }}?" style="margin-top:6px">
                                 @csrf @method('DELETE') <button class="btn peligro chico">Eliminar</button>
                             </form>
-                        @endadmin
+                        @endcan
                     </details>
                 </td>
             </tr>

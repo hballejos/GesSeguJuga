@@ -1,6 +1,2 @@
-{{-- Uso: @include('partials.seguro', ['tiene' => true|false]) --}}
-@if ($tiene)
-    <span class="cartel ok">CON SEGURO</span>
-@else
-    <span class="cartel mal">SIN SEGURO</span>
-@endif
+{{-- Uso: @include('partials.seguro', ['s' => $jugador->resumenSeguro()]) --}}
+<span class="cartel {{ $s['clase'] }}" @if ($s['detalle']) title="{{ $s['detalle'] }}" @endif>{{ $s['texto'] }}</span>

@@ -29,6 +29,7 @@
                 </div>
                 <button class="btn" style="width:100%;justify-content:center">Ingresar</button>
             </form>
+            <p style="text-align:center;margin:12px 0 0"><a href="{{ route('clave.pedir') }}">¿Olvidaste tu contraseña?</a></p>
         </div>
         <div class="pie-sistema">
             <img src="{{ \App\Support\Marca::logoSistema() }}" alt="">

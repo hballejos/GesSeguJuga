@@ -10,12 +10,38 @@ class Adjunto extends Model
 {
     protected $table = 'adjuntos';
 
+    /** Tipos de documento del jugador (carnet, DNI...) */
+    public const TIPOS_JUGADOR = [
+        'Ficha de alta', 'DNI', 'Carnet de jugador', 'Apto médico', 'Autorización de padres', 'Alta en federación / liga', 'Foto', 'Otro',
+    ];
+
     public const TIPOS = [
-        'Ficha del partido', 'Receta', 'Radiografía', 'Resonancia', 'Ecografía', 'Historia clínica',
+        'Póliza', 'Ficha del partido', 'Receta', 'Radiografía', 'Resonancia', 'Ecografía', 'Historia clínica',
         'Certificado médico', 'Factura / comprobante', 'Comprobante de transferencia', 'Denuncia al seguro', 'Foto', 'Otro',
     ];
 
     protected $fillable = ['adjuntable_type', 'adjuntable_id', 'tipo_documento', 'nombre_original', 'ruta', 'mime', 'tamano', 'user_id'];
+
+    /** Permisos según a qué pertenece el archivo: [ver, subir, eliminar] ("a|b" = cualquiera de los dos) */
+    public const PERMISOS = [
+        'siniestro' => ['siniestros.ver', 'siniestros.editar', 'siniestros.eliminar'],
+        'atencion' => ['siniestros.ver', 'siniestros.editar', 'siniestros.eliminar'],
+        'gasto' => ['siniestros.ver', 'siniestros.editar', 'siniestros.eliminar'],
+        'pago' => ['cuotas.ver', 'cuotas.cobrar', 'cuotas.anular'],
+        'poliza' => ['seguros.ver|config.aseguradoras', 'config.aseguradoras', 'config.aseguradoras'],
+        'jugador' => ['jugadores.ver', 'jugadores.editar', 'jugadores.eliminar'],
+    ];
+
+    /** @param  int  $accion  0 = ver, 1 = subir, 2 = eliminar */
+    public static function permisos(string $tipo, int $accion): array
+    {
+        return explode('|', self::PERMISOS[$tipo][$accion] ?? 'config.usuarios');
+    }
+
+    public function puedeEliminar(?User $u): bool
+    {
+        return (bool) $u?->puedeAlguno(self::permisos($this->adjuntable_type, 2));
+    }
 
     public function adjuntable(): MorphTo
     {

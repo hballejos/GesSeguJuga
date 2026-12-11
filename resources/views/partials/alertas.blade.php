@@ -1,3 +1,6 @@
+@if (session('aviso'))
+    <div class="alerta aviso">{{ session('aviso') }}</div>
+@endif
 @if (session('ok'))
     <div class="alerta ok">{{ session('ok') }}</div>
 @endif

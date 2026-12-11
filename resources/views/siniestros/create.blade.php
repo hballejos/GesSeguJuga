@@ -11,8 +11,8 @@
         @if ($jugador)
             <input type="hidden" name="jugador_id" value="{{ $jugador->id }}">
             <p><b>{{ $jugador->nombre_completo }}</b> – DNI {{ $jugador->dni }}
-                @if ($poliza)
-                    <span class="cartel ok">CON SEGURO: {{ $poliza->aseguradora->nombre }} @if ($poliza->numero) (póliza {{ $poliza->numero }}) @endif</span>
+                @if ($cobertura)
+                    <span class="cartel ok">CON SEGURO: {{ $cobertura->nombrePoliza() }}</span>
                 @else
                     <span class="cartel mal">SIN SEGURO VIGENTE</span>
                 @endif
@@ -35,7 +35,7 @@
             <div class="campo"><label>Fecha de denuncia al seguro</label><input type="date" name="fecha_denuncia" value="{{ old('fecha_denuncia') }}"></div>
             <div class="campo"><label>Aseguradora</label><select name="aseguradora_id">
                 <option value="">—</option>
-                @foreach ($aseguradoras as $a)<option value="{{ $a->id }}" @selected(old('aseguradora_id', $poliza?->aseguradora_id) == $a->id)>{{ $a->nombre }}</option>@endforeach
+                @foreach ($aseguradoras as $a)<option value="{{ $a->id }}" @selected(old('aseguradora_id', $cobertura?->poliza?->aseguradora_id ?? $cobertura?->aseguradora_id) == $a->id)>{{ $a->nombre }}</option>@endforeach
             </select></div>
             <div class="campo"><label>N° de siniestro (lo da el seguro)</label><input type="text" name="numero_siniestro" value="{{ old('numero_siniestro') }}"></div>
         </div>

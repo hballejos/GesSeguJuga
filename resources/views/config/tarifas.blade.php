@@ -49,6 +49,86 @@
     </form>
 </div>
 
+<div class="grilla g2">
+    {{-- ---------- Mismo valor para varias categorías ---------- --}}
+    <form method="POST" action="{{ route('tarifas.varias') }}" class="panel" id="form-varias">
+        @csrf
+        <h2>Mismo valor para varias categorías</h2>
+        <p class="ayuda" style="margin-top:0">Por ejemplo, "Escuelita 2016" a "Escuelita 2019" valen lo mismo: marcalas todas y cargá el valor una sola vez.</p>
+        <div class="lista-checks">
+            @foreach ($actividades as $a)
+                <div class="grupo-checks">
+                    <label class="check"><input type="checkbox" data-todos="v{{ $a->id }}"> <b>{{ $a->nombre }}</b></label>
+                    <label class="check"><input type="checkbox" name="generales[]" value="{{ $a->id }}" data-grupo="v{{ $a->id }}"> General de {{ $a->nombre }}</label>
+                    @foreach ($a->categorias as $c)
+                        <label class="check"><input type="checkbox" name="categorias[]" value="{{ $c->id }}" data-grupo="v{{ $a->id }}"> {{ $c->nombre }}</label>
+                    @endforeach
+                </div>
+            @endforeach
+        </div>
+        <div class="fila" style="margin-top:10px">
+            <div class="campo"><label>Monto mensual *</label><input type="number" step="0.01" min="0" name="monto" required></div>
+            <div class="campo"><label>Vigente desde *</label><input type="date" name="vigente_desde" value="{{ now()->startOfMonth()->format('Y-m-d') }}" required></div>
+        </div>
+        <button class="btn">Cargar a <span data-contador="form-varias">0</span> seleccionadas</button>
+    </form>
+
+    {{-- ---------- Aumento por porcentaje ---------- --}}
+    <form method="POST" action="{{ route('tarifas.aumento') }}" class="panel" id="form-aumento" data-confirmar="¿Aplicar el aumento a los valores marcados?">
+        @csrf
+        <h2>Aumento por porcentaje (inflación)</h2>
+        @if ($actuales->isEmpty())
+            <p class="suave">Todavía no hay valores cargados.</p>
+        @else
+            <div class="fila">
+                <div class="campo"><label>Aumento %</label><input type="number" step="0.01" min="-90" max="1000" name="porcentaje" id="aum-pct" value="{{ old('porcentaje') }}" required placeholder="Ej. 7,5"></div>
+                <div class="campo"><label>Redondear hacia arriba a</label>
+                    <select name="redondeo" id="aum-red">
+                        <option value="0">Sin redondeo</option><option value="1">$ 1</option><option value="10">$ 10</option>
+                        <option value="50">$ 50</option><option value="100" selected>$ 100</option><option value="500">$ 500</option><option value="1000">$ 1.000</option>
+                    </select></div>
+                <div class="campo"><label>Vigente desde *</label><input type="date" name="vigente_desde" value="{{ now()->addMonthNoOverflow()->startOfMonth()->format('Y-m-d') }}" required></div>
+            </div>
+            <div class="tabla-env" style="max-height:340px;overflow:auto"><table>
+                <thead><tr><th><input type="checkbox" data-todos="aum" checked></th><th>Actividad</th><th>Se aplica a</th><th class="num">Actual</th><th class="num">Nuevo</th></tr></thead>
+                <tbody>
+                @foreach ($actuales as $t)
+                    <tr>
+                        <td><input type="checkbox" name="tarifas[]" value="{{ $t->id }}" data-grupo="aum" checked></td>
+                        <td>{{ $t->actividad?->nombre }}</td>
+                        <td>{{ $t->aplicaA() }} @if ($t->vigente_desde->isFuture()) <span class="cartel aviso">desde {{ fecha($t->vigente_desde) }}</span> @endif</td>
+                        <td class="num">{{ pesos($t->monto) }}</td>
+                        <td class="num"><b data-nuevo="{{ (float) $t->monto }}">—</b></td>
+                    </tr>
+                @endforeach
+                </tbody>
+            </table></div>
+            <p class="ayuda">Se crean valores nuevos desde la fecha elegida; las cuotas ya generadas no cambian.</p>
+            <button class="btn">Aplicar aumento a <span data-contador="form-aumento">{{ $actuales->count() }}</span></button>
+        @endif
+    </form>
+</div>
+
+@push('scripts')
+<script>
+  (function () {
+    var pct = document.getElementById('aum-pct'), red = document.getElementById('aum-red');
+    if (!pct) return;
+    var fmt = new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', minimumFractionDigits: 0, maximumFractionDigits: 2 });
+    var calcular = function () {
+      var p = parseFloat(String(pct.value).replace(',', '.')), r = parseInt(red.value, 10);
+      document.querySelectorAll('[data-nuevo]').forEach(function (b) {
+        if (isNaN(p)) { b.textContent = '—'; return; }
+        var n = Math.round(parseFloat(b.getAttribute('data-nuevo')) * (1 + p / 100) * 100) / 100;
+        if (r > 0) n = Math.ceil(n / r) * r;
+        b.textContent = fmt.format(n);
+      });
+    };
+    pct.addEventListener('input', calcular); red.addEventListener('change', calcular); calcular();
+  })();
+</script>
+@endpush
+
 @foreach ($actividades as $a)
     <div class="panel">
         <h2>{{ $a->nombre }}</h2>

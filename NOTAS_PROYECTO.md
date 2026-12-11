@@ -1,6 +1,6 @@
 # Gestión de Clubes (GesSeguJuga) – Notas del proyecto
 
-Última actualización: 9 de diciembre de 2026.
+Última actualización: 11 de diciembre de 2026.
 
 ## Estado
 
@@ -10,7 +10,8 @@
 - Módulos: jugadores (tutores múltiples, actividades, pólizas con cartel verde/rojo), cuotas por
   actividad/edad/categoría, cobro en efectivo o transferencia con recibo y WhatsApp, deudores, caja con
   cierre de efectivo, siniestros (atenciones con profesional y hora, adjuntos, gastos fuera de caja,
-  legajo PDF/ZIP), profesionales, usuarios con 3 perfiles, consulta por DNI para celular, importación de padrón.
+  legajo PDF/ZIP), profesionales, usuarios con perfiles configurables, consulta por DNI para celular,
+  importación de padrón, seguros por póliza con altas/bajas masivas, informes, copias de seguridad.
 
 ## Actualización del 9/12/2026 (documento ACTUALIZACIONES)
 
@@ -27,10 +28,36 @@ Hecho:
   Restauración desde el sistema (historial o archivo subido, con copia previa automática y vuelta atrás si falla),
   "Recuperar adjuntos desde Drive", `instalador/descifrar.php`, `club:descifrar`, `club:restaurar-adjuntos` (LEEME 8 y 9).
 
+## Actualización del 11/12/2026 (v9: segundo documento ACTUALIZACIONES)
+
+Hecho:
+1. **Recuperar contraseña:** link por email ("¿Olvidaste tu contraseña?"), correo SMTP configurable en Datos del club,
+   y blanqueo por el Administrador con contraseña temporal que obliga a cambiarla.
+2. **Plantilla de importación en Excel (.xlsx)** con encabezados, solapa "Listas" con actividades/categorías cargadas y
+   listas desplegables (actividad/categoría, sexo, relación). Importa .xlsx y .csv. Actividad y categoría tienen que existir.
+   Criterio único de mayúsculas ("Pérez de la Fuente") en importación y carga a mano; migración que unifica lo cargado.
+3–5. **Seguros rearmados:** cada aseguradora tiene pólizas (con PDF y las actividades que cubren). Coberturas por jugador
+   y póliza: asegurado desde el alta hasta la baja (sin vencimiento). Altas y bajas pendientes calculadas solas,
+   listado para la aseguradora (imprimir/Excel), marcado masivo con fecha, historial de listados enviados.
+   Cartel: CON SEGURO / FALTA ALTA / SIN SEGURO / SEGURO DADO DE BAJA + fecha. Tablas: polizas, actividad_poliza,
+   coberturas (ex polizas por jugador), seguro_envios.
+6. **Documentos del jugador** (ficha de alta, DNI, carnet, apto médico) en su ficha y en Editar datos.
+7. **Menú con grupos plegables** que recuerdan su estado.
+8. **Informes:** jugadores por actividad/categoría, altas y bajas por período, seguro por póliza, cobranza, siniestros;
+   imprimir y Excel. Se guarda la fecha de baja del jugador y de cada actividad.
+9. **Valores de cuota:** mismo valor para varias categorías de una vez y aumento por % con redondeo y vista previa.
+10. **Ficha de alta en blanco** para padres/tutores (una hoja A4, con actividades y categorías del club).
+11. **Perfiles configurables:** permisos por módulo, perfiles nuevos, menú/botones/rutas según permisos. Solo el
+    Administrador cambia perfiles o crea administradores.
+- **Google Drive con código** (google.com/device): la app de Google de HB va en `config/respaldos.php` (cliente tipo
+  "TVs y dispositivos"), sin registrar dominios; opción avanzada de app propia por club.
+- La restauración ahora vacía la base antes de importar (no quedan tablas más nuevas que la copia).
+
 Pendiente:
+- Crear la aplicación de Google de HB (LEEME sección 9) y pegar ID y secreto en `config/respaldos.php`.
 - Error 503 en siniestros con perfil administrativo: esperando los registros del servidor.
 - Ingreso con huella en el celular: con `laravel/passkeys` (paquete oficial de Laravel, versión 0.x). Entrega aparte.
-- Crear el cliente OAuth de Google (LEEME sección 9) y cargar GOOGLE_CLIENT_ID/SECRET en el .env del servidor.
+- Manual de usuario y manual técnico (cuando quede cerrada la parte de Google Drive).
 
 ## Decisiones tomadas
 

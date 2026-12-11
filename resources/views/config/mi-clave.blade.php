@@ -1,4 +1,4 @@
-@extends(auth()->user()->esConsulta() ? 'layouts.movil' : 'layouts.app')
+@extends(auth()->user()->usaMovil() ? 'layouts.movil' : 'layouts.app')
 @section('titulo', 'Mi contraseña')
 
 @section('contenido')

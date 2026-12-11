@@ -12,8 +12,8 @@
             <div><b>{{ \App\Support\Marca::nombreClub() }}</b><br><small class="suave">Consulta de jugadores</small></div>
         </div>
         <div class="acciones">
-            @unless (auth()->user()->esConsulta())
-                <a class="btn sec chico" href="{{ route('inicio') }}">Sistema</a>
+            @unless (auth()->user()->usaMovil())
+                <a class="btn sec chico" href="{{ auth()->user()->paginaInicial() }}">Sistema</a>
             @endunless
             <form method="POST" action="{{ route('logout') }}" class="inline">@csrf<button class="btn sec chico">Salir</button></form>
         </div>
@@ -48,12 +48,18 @@
                     @endforeach
                 </div>
 
-                @if ($resumen['poliza'])
+                @if ($resumen['seguro']['codigo'] === 'ok')
                     <div class="seguro-grande ok">CON SEGURO
-                        <small>{{ $resumen['poliza']->aseguradora->nombre }} · vence {{ fecha($resumen['poliza']->hasta) }}</small>
+                        <small>{{ $resumen['cobertura']?->nombrePoliza() }} · desde {{ fecha($resumen['cobertura']?->alta) }}</small>
                     </div>
+                @elseif ($resumen['seguro']['codigo'] === 'falta')
+                    <div class="seguro-grande" style="background:var(--aviso-fondo);color:var(--aviso)">ASEGURADO A MEDIAS
+                        <small>Tiene seguro en {{ $resumen['cobertura']?->nombrePoliza() }}, pero falta el alta en otra actividad</small>
+                    </div>
+                @elseif ($resumen['seguro']['codigo'] === 'baja')
+                    <div class="seguro-grande mal">{{ $resumen['seguro']['texto'] }}<small>No está asegurado: no puede jugar</small></div>
                 @else
-                    <div class="seguro-grande mal">SIN SEGURO<small>No tiene póliza vigente: no puede jugar</small></div>
+                    <div class="seguro-grande mal">SIN SEGURO<small>{{ $resumen['seguro']['detalle'] ? 'Alta pendiente de enviar a la aseguradora' : 'No está asegurado' }}: no puede jugar</small></div>
                 @endif
 
                 <div style="margin-top:10px">

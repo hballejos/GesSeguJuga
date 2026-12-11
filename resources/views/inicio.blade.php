@@ -34,7 +34,7 @@
         <div class="valor">{{ $jugadoresActivos }}</div>
     </a>
     <a class="tarjeta {{ $sinSeguro ? 'mal' : 'ok' }}" href="{{ route('jugadores.index', ['seguro' => 'sin']) }}">
-        <div class="etiqueta">Activos SIN seguro vigente</div>
+        <div class="etiqueta">Activos SIN seguro</div>
         <div class="valor">{{ $sinSeguro }}</div>
     </a>
     <a class="tarjeta {{ $deudaTotal > 0 ? 'mal' : 'ok' }}" href="{{ route('cuotas.deudores') }}">
@@ -81,24 +81,19 @@
     </div>
 </div>
 
+@can('seguros.ver')
 <div class="panel">
-    <h2>Pólizas que vencen pronto</h2>
-    @if ($polizasPorVencer->isEmpty())
-        <p class="suave">No hay pólizas por vencer en los próximos {{ cfg('dias_aviso_poliza', '30') }} días.</p>
-    @else
-        <div class="tabla-env"><table>
-            <thead><tr><th>Jugador</th><th>Aseguradora</th><th>Póliza</th><th>Vence</th></tr></thead>
-            <tbody>
-            @foreach ($polizasPorVencer as $p)
-                <tr>
-                    <td><a href="{{ route('jugadores.show', $p->jugador) }}">{{ $p->jugador->nombre_completo }}</a></td>
-                    <td>{{ $p->aseguradora->nombre }}</td>
-                    <td>{{ $p->numero }}</td>
-                    <td><span class="cartel aviso">{{ fecha($p->hasta) }}</span></td>
-                </tr>
-            @endforeach
-            </tbody>
-        </table></div>
+    <h2>Seguros</h2>
+    <div class="acciones">
+        <a class="btn {{ $seguros['altas'] ? '' : 'sec' }}" href="{{ route('seguros.index', ['ver' => 'altas']) }}">Altas pendientes de enviar: <b>{{ $seguros['altas'] }}</b></a>
+        <a class="btn {{ $seguros['bajas'] ? '' : 'sec' }}" href="{{ route('seguros.index', ['ver' => 'bajas']) }}">Bajas pendientes de enviar: <b>{{ $seguros['bajas'] }}</b></a>
+    </div>
+    @if ($polizasPorVencer->isNotEmpty())
+        <h3 style="margin-top:14px">Pólizas que vencen en los próximos {{ cfg('dias_aviso_poliza', '30') }} días</h3>
+        @foreach ($polizasPorVencer as $p)
+            <div>{{ $p->titulo() }} <span class="cartel aviso">vence {{ fecha($p->vigencia_hasta) }}</span></div>
+        @endforeach
     @endif
 </div>
+@endcan
 @endsection
