@@ -56,6 +56,9 @@ class AseguradoraController extends Controller
             'email' => ['nullable', 'email', 'max:120'],
             'contacto' => ['nullable', 'string', 'max:120'],
             'notas' => ['nullable', 'string', 'max:2000'],
-        ]);
+            'formato' => ['nullable', Rule::in(array_keys(Aseguradora::FORMATOS))],
+            'no_reintegrables' => ['nullable', 'array'],
+            'no_reintegrables.*' => [Rule::in(\App\Models\GastoSiniestro::TIPOS)],
+        ]) + ['no_reintegrables' => []];
     }
 }

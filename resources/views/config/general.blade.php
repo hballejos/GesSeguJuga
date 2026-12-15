@@ -64,7 +64,44 @@
             <div class="campo"><label>Dirección</label><input type="text" name="direccion_club" value="{{ old('direccion_club', $valores['direccion_club']) }}"></div>
             <div class="campo"><label>Teléfono</label><input type="text" name="telefono_club" value="{{ old('telefono_club', $valores['telefono_club']) }}"></div>
             <div class="campo"><label>Email</label><input type="email" name="email_club" value="{{ old('email_club', $valores['email_club']) }}"></div>
-            <div class="campo"><label>CUIT</label><input type="text" name="cuit_club" value="{{ old('cuit_club', $valores['cuit_club']) }}"></div>
+            <div class="campo"><label>CUIT</label><input type="text" name="cuit_club" value="{{ old('cuit_club', $valores['cuit_club']) }}" placeholder="30-12345678-9"></div>
+        </div>
+    </div>
+
+    <div class="panel">
+        <h2>Datos para la aseguradora <small class="suave">(denuncias de siniestro y pedidos de reintegro)</small></h2>
+        <div class="campo"><label>Razón social (nombre legal)</label><input type="text" name="razon_social_club" value="{{ old('razon_social_club', $valores['razon_social_club']) }}" placeholder="{{ $valores['nombre_club'] }} Asociación Civil"></div>
+        <div class="fila">
+            <div class="campo" style="flex:3"><label>Calle</label><input type="text" name="club_calle" value="{{ old('club_calle', $valores['club_calle']) }}"></div>
+            <div class="campo"><label>Número</label><input type="text" name="club_numero" value="{{ old('club_numero', $valores['club_numero']) }}"></div>
+            <div class="campo"><label>Piso</label><input type="text" name="club_piso" value="{{ old('club_piso', $valores['club_piso']) }}"></div>
+            <div class="campo"><label>Dto.</label><input type="text" name="club_dto" value="{{ old('club_dto', $valores['club_dto']) }}"></div>
+        </div>
+        <div class="fila">
+            <div class="campo"><label>Cód. postal</label><input type="text" name="club_cp" value="{{ old('club_cp', $valores['club_cp']) }}"></div>
+            <div class="campo"><label>Localidad</label><input type="text" name="club_localidad" value="{{ old('club_localidad', $valores['club_localidad']) }}"></div>
+            <div class="campo"><label>Provincia</label><input type="text" name="club_provincia" value="{{ old('club_provincia', $valores['club_provincia']) }}"></div>
+        </div>
+        <p class="ayuda">Cód. postal, localidad y provincia se usan también para el jugador y el lugar del hecho cuando no están cargados.</p>
+
+        <h3>Cuenta para los reintegros</h3>
+        <div class="fila">
+            <div class="campo" style="flex:2"><label>CBU (22 números)</label><input type="text" name="banco_cbu" value="{{ old('banco_cbu', $valores['banco_cbu']) }}" inputmode="numeric" maxlength="27"></div>
+            <div class="campo"><label>Banco</label><input type="text" name="banco_nombre" value="{{ old('banco_nombre', $valores['banco_nombre']) }}"></div>
+        </div>
+        <div class="fila">
+            <div class="campo" style="flex:2"><label>Titular de la cuenta</label><input type="text" name="banco_titular" value="{{ old('banco_titular', $valores['banco_titular']) }}" placeholder="{{ $valores['razon_social_club'] ?: $valores['nombre_club'] }}"></div>
+            <div class="campo"><label>CUIT del titular</label><input type="text" name="banco_cuit" value="{{ old('banco_cuit', $valores['banco_cuit']) }}" placeholder="{{ $valores['cuit_club'] }}"></div>
+        </div>
+        <div class="campo"><label>Certificado/s de CBU escaneados y firmados por el tesorero (PDF o fotos)</label>
+            @forelse ($valores['cbu_certificados'] as $n => $c)
+                <div style="margin:2px 0"><span class="cartel ok">cargado</span> <a href="{{ route('config.cbu', $n) }}" target="_blank">{{ $c['nombre'] }}</a>
+                    <button class="btn peligro chico" form="quitar-cbu-{{ $n }}" style="margin-left:6px">Quitar</button></div>
+            @empty
+                <p style="margin:2px 0 6px"><span class="cartel aviso">falta</span> Van en cada pedido de reintegro.</p>
+            @endforelse
+            <input type="file" name="comprobante_cbu[]" accept=".pdf,image/*" multiple style="margin-top:6px">
+            <div class="ayuda">Se pueden subir varios (por ejemplo frente y dorso). Los nuevos se suman a los ya cargados.</div>
         </div>
     </div>
 
@@ -108,6 +145,10 @@
 
     <button class="btn">Guardar</button>
 </form>
+
+@foreach ($valores['cbu_certificados'] as $n => $c)
+    <form method="POST" action="{{ route('config.cbu.quitar', $n) }}" id="quitar-cbu-{{ $n }}" data-confirmar="¿Quitar el certificado de CBU {{ $c['nombre'] }}?">@csrf @method('DELETE')</form>
+@endforeach
 
 <form method="POST" action="{{ route('config.correo.probar') }}" style="margin-top:10px" class="inline">
     @csrf <button class="btn sec chico">Mandarme un correo de prueba</button>

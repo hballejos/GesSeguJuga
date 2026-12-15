@@ -81,6 +81,18 @@
                     <div class="campo"><label>Contacto / productor</label><input type="text" name="contacto" value="{{ $a->contacto }}"></div>
                 </div>
                 <div class="campo"><label>Notas</label><textarea name="notas">{{ $a->notas }}</textarea></div>
+                <div class="campo"><label>Formularios para presentar siniestros</label><select name="formato">
+                    <option value="">Ninguno (se arma solo el legajo)</option>
+                    @foreach (\App\Models\Aseguradora::FORMATOS as $k => $v)<option value="{{ $k }}" @selected($a->formato === $k)>{{ $v }}</option>@endforeach
+                </select></div>
+                <div class="campo"><label>Gastos que NO reintegra</label>
+                    <div class="checks">
+                        @foreach (\App\Models\GastoSiniestro::TIPOS as $t)
+                            <label class="check"><input type="checkbox" name="no_reintegrables[]" value="{{ $t }}" @checked(in_array($t, (array) $a->no_reintegrables, true))> {{ $t }}</label>
+                        @endforeach
+                    </div>
+                    <div class="ayuda">Al cargar un gasto de ese tipo en un siniestro, queda marcado como no reintegrable (se puede cambiar).</div>
+                </div>
                 <label class="check"><input type="checkbox" name="activa" value="1" @checked($a->activa)> Activa</label>
                 <div class="acciones" style="margin-top:6px"><button class="btn chico">Guardar</button></div>
             </form>

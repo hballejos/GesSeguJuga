@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Configuracion;
+use App\Support\CertificadosCbu;
 use App\Support\Correo;
 use App\Support\Marca;
 use Illuminate\Http\Request;
@@ -18,6 +19,9 @@ class ConfiguracionController extends Controller
         'nombre_club', 'subtitulo', 'direccion_club', 'telefono_club', 'email_club', 'cuit_club',
         'mensaje_recibo', 'mensaje_deuda', 'dias_aviso_poliza', 'dias_plazo_denuncia',
         'paleta', 'color_primario', 'color_lateral',
+        // Para los formularios de la aseguradora (tomador) y el reintegro
+        'razon_social_club', 'club_calle', 'club_numero', 'club_piso', 'club_dto', 'club_cp', 'club_localidad', 'club_provincia',
+        'banco_nombre', 'banco_cbu', 'banco_titular', 'banco_cuit',
     ];
 
     public function index()
@@ -33,6 +37,7 @@ class ConfiguracionController extends Controller
         }
         $valores['correo_tiene_clave'] = (bool) cfg('correo_clave');
         $valores['correo_configurado'] = Correo::configurado();
+        $valores['cbu_certificados'] = CertificadosCbu::lista();
 
         return view('config.general', [
             'valores' => $valores,
@@ -59,6 +64,20 @@ class ConfiguracionController extends Controller
             'color_primario' => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'],
             'color_lateral' => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'],
             'logo' => ['nullable', 'file', 'max:2048', 'mimes:png,jpg,jpeg,webp', 'extensions:png,jpg,jpeg,webp'],
+            'razon_social_club' => ['nullable', 'string', 'max:160'],
+            'club_calle' => ['nullable', 'string', 'max:120'],
+            'club_numero' => ['nullable', 'string', 'max:10'],
+            'club_piso' => ['nullable', 'string', 'max:10'],
+            'club_dto' => ['nullable', 'string', 'max:10'],
+            'club_cp' => ['nullable', 'string', 'max:10'],
+            'club_localidad' => ['nullable', 'string', 'max:80'],
+            'club_provincia' => ['nullable', 'string', 'max:60'],
+            'banco_nombre' => ['nullable', 'string', 'max:80'],
+            'banco_cbu' => ['nullable', 'regex:/^[0-9 .\-]{22,32}$/'],
+            'banco_titular' => ['nullable', 'string', 'max:160'],
+            'banco_cuit' => ['nullable', 'string', 'max:20'],
+            'comprobante_cbu' => ['nullable', 'array', 'max:10'],
+            'comprobante_cbu.*' => ['file', 'max:8192', 'extensions:pdf,jpg,jpeg,png', 'mimes:pdf,jpg,jpeg,png'],
             'correo_host' => ['nullable', 'string', 'max:120'],
             'correo_puerto' => ['nullable', 'integer', 'min:1', 'max:65535'],
             'correo_seguridad' => ['nullable', Rule::in(['tls', 'ssl'])],
@@ -70,7 +89,13 @@ class ConfiguracionController extends Controller
             'logo.mimes' => 'El logo tiene que ser una imagen PNG, JPG o WEBP.',
             'logo.extensions' => 'El logo tiene que ser una imagen PNG, JPG o WEBP.',
             'logo.max' => 'El logo no puede pesar más de 2 MB.',
+            'banco_cbu.regex' => 'El CBU tiene 22 números.',
+            'comprobante_cbu.*.extensions' => 'El certificado de CBU tiene que ser PDF o una foto (JPG/PNG).',
+            'comprobante_cbu.*.max' => 'Cada certificado de CBU puede pesar hasta 8 MB.',
         ]);
+        if ($request->filled('banco_cbu')) {
+            $request->merge(['banco_cbu' => preg_replace('/\D/', '', $request->input('banco_cbu'))]);
+        }
 
         foreach (self::CLAVES as $c) {
             Configuracion::guardar($c, (string) $request->input($c, ''));
@@ -97,7 +122,30 @@ class ConfiguracionController extends Controller
             }
         }
 
+        // Certificados de CBU firmados por el tesorero (uno o varios; van en cada pedido de reintegro)
+        foreach ((array) $request->file('comprobante_cbu', []) as $archivo) {
+            if ($archivo && $archivo->isValid()) {
+                $ext = strtolower($archivo->getClientOriginalExtension());
+                $ruta = $archivo->storeAs('marca', 'certificado_cbu_'.Str::random(8).'.'.$ext, 'local');
+                CertificadosCbu::agregar($ruta, Str::limit($archivo->getClientOriginalName(), 120, ''));
+            }
+        }
+
         return back()->with('ok', 'Datos del club guardados.');
+    }
+
+    public function verComprobanteCbu(int $n)
+    {
+        $c = CertificadosCbu::lista()[$n] ?? abort(404);
+
+        return Storage::disk('local')->response($c['ruta'], $c['nombre']);
+    }
+
+    public function quitarComprobanteCbu(int $n)
+    {
+        CertificadosCbu::quitar($n);
+
+        return back()->with('ok', 'Certificado de CBU quitado.');
     }
 
     /** Manda un correo de prueba al usuario que lo pide. */

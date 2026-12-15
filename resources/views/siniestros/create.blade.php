@@ -31,16 +31,21 @@
         <h2>Datos del siniestro</h2>
         <div class="fila">
             <div class="campo"><label>Fecha del siniestro *</label><input type="date" name="fecha" value="{{ old('fecha', now()->format('Y-m-d')) }}" max="{{ now()->format('Y-m-d') }}" required></div>
+            <div class="campo"><label>Hora</label><input type="time" name="hora" value="{{ old('hora') }}"></div>
             <div class="campo"><label>Lugar</label><input type="text" name="lugar" value="{{ old('lugar') }}" placeholder="Ej.: cancha del Club X, partido Sub 14"></div>
             <div class="campo"><label>Fecha de denuncia al seguro</label><input type="date" name="fecha_denuncia" value="{{ old('fecha_denuncia') }}"></div>
-            <div class="campo"><label>Aseguradora</label><select name="aseguradora_id">
-                <option value="">—</option>
+            <div class="campo"><label>Aseguradora *</label><select name="aseguradora_id" required>
+                <option value="">— elegir —</option>
                 @foreach ($aseguradoras as $a)<option value="{{ $a->id }}" @selected(old('aseguradora_id', $cobertura?->poliza?->aseguradora_id ?? $cobertura?->aseguradora_id) == $a->id)>{{ $a->nombre }}</option>@endforeach
             </select></div>
             <div class="campo"><label>N° de siniestro (lo da el seguro)</label><input type="text" name="numero_siniestro" value="{{ old('numero_siniestro') }}"></div>
         </div>
-        <div class="campo"><label>Detalle: cómo fue, dónde se lesionó y qué lesión tuvo *</label>
+        <div class="campo"><label>Detalle: cómo fue, dónde se lesionó y qué lesión tuvo * <small class="suave">(va como "Descripción del hecho" en la denuncia al seguro)</small></label>
             <textarea name="detalle" style="min-height:200px" required>{{ old('detalle') }}</textarea></div>
+        <details>
+            <summary>Testigos, acta policial y accidentes anteriores (los pide la denuncia del seguro)</summary>
+            @include('siniestros._datos_denuncia', ['s' => null])
+        </details>
     </div>
 
     <div class="panel">

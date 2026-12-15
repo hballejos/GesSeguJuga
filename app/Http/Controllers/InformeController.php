@@ -192,8 +192,10 @@ class InformeController extends Controller
         $filas = DB::table('siniestros as s')->whereBetween('s.fecha', [$desde->toDateString(), $hasta->toDateString()])
             ->selectRaw('s.estado, COUNT(*) AS cantidad, SUM(s.monto_reintegrado) AS reintegrado')
             ->selectRaw('SUM((SELECT COALESCE(SUM(g.monto), 0) FROM gastos_siniestro g WHERE g.siniestro_id = s.id)) AS gastos')
+            ->selectRaw('SUM((SELECT COALESCE(SUM(g.monto), 0) FROM gastos_siniestro g WHERE g.siniestro_id = s.id AND g.reintegrable = 1)) AS reintegrable')
             ->groupBy('s.estado')->orderBy('s.estado')->get()
-            ->map(fn ($f) => [$estados[$f->estado] ?? Str::ucfirst($f->estado), (int) $f->cantidad, (float) $f->gastos, (float) $f->reintegrado, (float) $f->gastos - (float) $f->reintegrado])->all();
+            ->map(fn ($f) => [$estados[$f->estado] ?? Str::ucfirst($f->estado), (int) $f->cantidad, (float) $f->gastos,
+                (float) $f->gastos - (float) $f->reintegrable, (float) $f->reintegrable, (float) $f->reintegrado, max(0, (float) $f->reintegrable - (float) $f->reintegrado)])->all();
 
         $detalle = DB::table('siniestros as s')->join('jugadores as j', 'j.id', '=', 's.jugador_id')
             ->leftJoin('aseguradoras as a', 'a.id', '=', 's.aseguradora_id')
@@ -203,7 +205,8 @@ class InformeController extends Controller
                 $f->fecha_denuncia ? fecha($f->fecha_denuncia) : 'sin denunciar', $estados[$f->estado] ?? $f->estado])->all();
 
         return [
-            ['titulo' => 'Por estado', 'columnas' => ['Estado', 'Siniestros', 'Gastos', 'Reintegrado', 'Diferencia'], 'filas' => $filas, 'total' => $this->totales($filas, 1), 'pesos' => [2, 3, 4]],
+            ['titulo' => 'Por estado', 'columnas' => ['Estado', 'Siniestros', 'Gastos', 'No reintegrable', 'A reintegrar', 'Reintegrado', 'Pendiente'], 'filas' => $filas, 'total' => $this->totales($filas, 1), 'pesos' => [2, 3, 4, 5, 6],
+                'nota' => 'Los gastos no reintegrables (traslados, etc.) quedan a cargo del club y no cuentan en el pendiente.'],
             ['titulo' => 'Detalle', 'columnas' => ['Fecha', 'Jugador', 'Aseguradora', 'N° siniestro', 'Denuncia', 'Estado'], 'filas' => $detalle, 'total' => null],
         ];
     }

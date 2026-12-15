@@ -372,6 +372,8 @@ class JugadorController extends Controller
             'sexo' => ['nullable', Rule::in(['F', 'M', 'X'])],
             'direccion' => ['nullable', 'string', 'max:160'],
             'localidad' => ['nullable', 'string', 'max:80'],
+            'codigo_postal' => ['nullable', 'string', 'max:10'],
+            'provincia' => ['nullable', 'string', 'max:60'],
             'telefono' => ['nullable', 'string', 'max:30'],
             'email' => ['nullable', 'email', 'max:120'],
             'detalles' => ['nullable', 'string', 'max:5000'],

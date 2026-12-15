@@ -18,6 +18,7 @@ use App\Http\Controllers\MarcaController;
 use App\Http\Controllers\PagoController;
 use App\Http\Controllers\PerfilController;
 use App\Http\Controllers\PolizaController;
+use App\Http\Controllers\PresentacionController;
 use App\Http\Controllers\ProfesionalController;
 use App\Http\Controllers\RespaldoController;
 use App\Http\Controllers\SeguroController;
@@ -130,6 +131,9 @@ Route::middleware('auth')->group(function () {
         Route::get('/siniestros/{siniestro}', [SiniestroController::class, 'show'])->name('siniestros.show');
         Route::get('/siniestros/{siniestro}/legajo', [SiniestroController::class, 'legajo'])->name('siniestros.legajo');
         Route::get('/siniestros/{siniestro}/legajo.zip', [SiniestroController::class, 'zip'])->name('siniestros.zip');
+        Route::get('/siniestros/{siniestro}/presentacion', [PresentacionController::class, 'index'])->name('siniestros.presentacion');
+        Route::get('/siniestros/{siniestro}/presentacion/{documento}', [PresentacionController::class, 'descargar'])->name('siniestros.presentacion.descargar')
+            ->where('documento', 'denuncia|nota-pdf|nota-word|liquidacion|zip');
     });
     Route::middleware('permiso:siniestros.editar')->group(function () {
         Route::post('/siniestros', [SiniestroController::class, 'store'])->name('siniestros.store');
@@ -137,6 +141,8 @@ Route::middleware('auth')->group(function () {
         Route::post('/siniestros/{siniestro}/atenciones', [SiniestroController::class, 'agregarAtencion'])->name('siniestros.atenciones.store');
         Route::put('/atenciones/{atencion}', [SiniestroController::class, 'actualizarAtencion'])->name('atenciones.update');
         Route::post('/siniestros/{siniestro}/gastos', [SiniestroController::class, 'agregarGasto'])->name('siniestros.gastos.store');
+        Route::post('/gastos/{gasto}/reintegrable', [SiniestroController::class, 'reintegrable'])->name('gastos.reintegrable');
+        Route::post('/siniestros/{siniestro}/presentado', [PresentacionController::class, 'marcarPresentado'])->name('siniestros.presentado');
     });
     Route::middleware('permiso:siniestros.eliminar')->group(function () {
         Route::delete('/siniestros/{siniestro}', [SiniestroController::class, 'destroy'])->name('siniestros.destroy');
@@ -212,6 +218,8 @@ Route::middleware('auth')->group(function () {
         Route::post('/config/general', [ConfiguracionController::class, 'guardar'])->name('config.guardar');
         Route::delete('/config/general/logo', [ConfiguracionController::class, 'quitarLogo'])->name('config.quitar-logo');
         Route::post('/config/correo/probar', [ConfiguracionController::class, 'probarCorreo'])->name('config.correo.probar');
+        Route::get('/config/general/certificado-cbu/{n}', [ConfiguracionController::class, 'verComprobanteCbu'])->name('config.cbu')->whereNumber('n');
+        Route::delete('/config/general/certificado-cbu/{n}', [ConfiguracionController::class, 'quitarComprobanteCbu'])->name('config.cbu.quitar')->whereNumber('n');
     });
 
     Route::middleware('permiso:config.respaldos')->group(function () {

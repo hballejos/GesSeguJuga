@@ -16,7 +16,7 @@ class Jugador extends Model
 
     protected $fillable = [
         'nombre', 'apellido', 'dni', 'fecha_nacimiento', 'sexo', 'direccion', 'localidad',
-        'telefono', 'email', 'detalles', 'estado', 'fecha_baja', 'exento', 'descuento_pct',
+        'telefono', 'email', 'detalles', 'estado', 'fecha_baja', 'exento', 'descuento_pct', 'codigo_postal', 'provincia',
     ];
 
     protected $casts = [

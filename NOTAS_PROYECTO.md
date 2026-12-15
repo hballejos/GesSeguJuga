@@ -1,6 +1,6 @@
 # Gestión de Clubes (GesSeguJuga) – Notas del proyecto
 
-Última actualización: 11 de diciembre de 2026.
+Última actualización: 15 de diciembre de 2026.
 
 ## Estado
 
@@ -53,7 +53,24 @@ Hecho:
   "TVs y dispositivos"), sin registrar dominios; opción avanzada de app propia por club.
 - La restauración ahora vacía la base antes de importar (no quedan tablas más nuevas que la copia).
 
+## Actualización del 15/12/2026 (v10: presentación de siniestros a la aseguradora)
+
+- Siniestro → **Presentación a la aseguradora**: controles de lo que falta + documentos + .zip.
+- **SANCOR** (Aseguradoras → Formularios = sancor): denuncia sobre su PDF oficial (plantilla limpia en
+  `resources/plantillas/sancor/denuncia.pdf`, sin los datos de ejemplo; posiciones en `app/Support/Siniestros/SancorCampos.php`)
+  y solicitud de pago desde `resources/plantillas/sancor/solicitud_pago.docx` (marcadores {{...}}) en Word y PDF.
+  Si el jugador es menor firma el tutor principal. Certificado N° en blanco.
+- Gastos con **tipo** y **reintegrable**; cada aseguradora define qué tipos no reintegra (SANCOR: Traslado).
+  La solicitud pide solo el total reintegrable; la liquidación muestra los no reintegrables aparte.
+- CBU y certificado/s de CBU firmados (uno o varios) se cargan una vez en Datos del club y salen de ahí.
+- Datos nuevos: siniestro (hora, testigos, acta policial, accidentes previos), jugador (CP, provincia), club (razón social,
+  dirección por partes, banco, CBU, titular, comprobante de CBU firmado).
+- PDF y Word sin librerías: `app/Support/Pdf` (escribir sobre un PDF, PDF simple) y `app/Support/Docx.php`. `numero_a_letras()`.
+- Para sumar otra aseguradora: su PDF en `resources/plantillas/<clave>/`, las posiciones de sus casilleros y un método
+  en `PresentacionSiniestro`, más la entrada en `Aseguradora::FORMATOS`.
+
 Pendiente:
+- Revisar el CBU del club: en la nota de ejemplo figura "3 0170376220000001151602" (23 números; un CBU tiene 22).
 - Crear la aplicación de Google de HB (LEEME sección 9) y pegar ID y secreto en `config/respaldos.php`.
 - Error 503 en siniestros con perfil administrativo: esperando los registros del servidor.
 - Ingreso con huella en el celular: con `laravel/passkeys` (paquete oficial de Laravel, versión 0.x). Entrega aparte.

@@ -19,7 +19,7 @@
 
 <div class="panel tabla-env" style="padding:0">
     <table>
-        <thead><tr><th>Fecha</th><th>Jugador</th><th>Lesión / detalle</th><th>Aseguradora</th><th>Denuncia</th><th>Estado</th><th class="num">Gastos</th><th class="num">Reintegrado</th></tr></thead>
+        <thead><tr><th>Fecha</th><th>Jugador</th><th>Lesión / detalle</th><th>Aseguradora</th><th>Denuncia</th><th>Estado</th><th class="num">Gastos</th><th class="num">A reintegrar</th><th class="num">Reintegrado</th></tr></thead>
         <tbody>
         @forelse ($siniestros as $s)
             <tr>
@@ -30,10 +30,11 @@
                 <td>@if ($s->fecha_denuncia) {{ fecha($s->fecha_denuncia) }} @else <span class="cartel mal">sin denunciar</span> @endif</td>
                 <td><span class="cartel {{ $s->estaAbierto() ? 'aviso' : 'gris' }}">{{ $s->estadoNombre() }}</span></td>
                 <td class="num">{{ pesos($s->gastos_sum_monto ?? 0) }}</td>
+                <td class="num">{{ pesos($s->reintegrable_sum ?? 0) }}</td>
                 <td class="num">{{ pesos($s->monto_reintegrado) }}</td>
             </tr>
         @empty
-            <tr><td colspan="8" class="suave">No hay siniestros con ese filtro.</td></tr>
+            <tr><td colspan="9" class="suave">No hay siniestros con ese filtro.</td></tr>
         @endforelse
         </tbody>
     </table>

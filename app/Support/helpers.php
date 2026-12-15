@@ -122,3 +122,54 @@ if (! function_exists('nombre_propio')) {
         return implode(' ', $palabras);
     }
 }
+
+if (! function_exists('numero_a_letras')) {
+    /** 15200.5 → "quince mil doscientos con 50/100" (para notas y recibos). */
+    function numero_a_letras(float $monto): string
+    {
+        $entero = (int) floor(round($monto, 2));
+        $centavos = (int) round(($monto - $entero) * 100);
+        $unidades = ['', 'uno', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve', 'diez', 'once', 'doce', 'trece', 'catorce',
+            'quince', 'dieciséis', 'diecisiete', 'dieciocho', 'diecinueve', 'veinte', 'veintiuno', 'veintidós', 'veintitrés', 'veinticuatro',
+            'veinticinco', 'veintiséis', 'veintisiete', 'veintiocho', 'veintinueve'];
+        $decenas = ['', '', '', 'treinta', 'cuarenta', 'cincuenta', 'sesenta', 'setenta', 'ochenta', 'noventa'];
+        $centenas = ['', 'ciento', 'doscientos', 'trescientos', 'cuatrocientos', 'quinientos', 'seiscientos', 'setecientos', 'ochocientos', 'novecientos'];
+
+        $menorMil = function (int $n) use ($unidades, $decenas, $centenas): string {
+            if ($n === 100) {
+                return 'cien';
+            }
+            $c = intdiv($n, 100);
+            $r = $n % 100;
+            $t = $centenas[$c];
+            if ($r > 0) {
+                $t .= ($t ? ' ' : '').($r < 30 ? $unidades[$r] : $decenas[intdiv($r, 10)].($r % 10 ? ' y '.$unidades[$r % 10] : ''));
+            }
+
+            return $t;
+        };
+        // "uno" delante de "mil"/"millones" pasa a "un"
+        $apocope = fn (string $t) => preg_replace(['/veintiuno$/', '/uno$/'], ['veintiún', 'un'], $t);
+
+        if ($entero === 0) {
+            $texto = 'cero';
+        } else {
+            $millones = intdiv($entero, 1000000);
+            $miles = intdiv($entero % 1000000, 1000);
+            $resto = $entero % 1000;
+            $partes = [];
+            if ($millones) {
+                $partes[] = $millones === 1 ? 'un millón' : $apocope($menorMil($millones)).' millones';
+            }
+            if ($miles) {
+                $partes[] = $miles === 1 ? 'mil' : $apocope($menorMil($miles)).' mil';
+            }
+            if ($resto) {
+                $partes[] = $menorMil($resto);
+            }
+            $texto = implode(' ', $partes);
+        }
+
+        return $texto.' con '.str_pad((string) $centavos, 2, '0', STR_PAD_LEFT).'/100';
+    }
+}

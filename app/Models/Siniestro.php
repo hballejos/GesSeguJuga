@@ -21,14 +21,16 @@ class Siniestro extends Model
     ];
 
     protected $fillable = [
-        'jugador_id', 'fecha', 'lugar', 'detalle', 'fecha_denuncia', 'aseguradora_id',
-        'numero_siniestro', 'estado', 'monto_reintegrado',
+        'jugador_id', 'fecha', 'hora', 'lugar', 'detalle', 'testigos', 'acta_policial', 'accidentes_previos',
+        'fecha_denuncia', 'aseguradora_id', 'numero_siniestro', 'estado', 'monto_reintegrado',
     ];
 
     protected $casts = [
         'fecha' => 'date',
         'fecha_denuncia' => 'date',
         'monto_reintegrado' => 'decimal:2',
+        'testigos' => 'array',
+        'acta_policial' => 'boolean',
     ];
 
     public function jugador(): BelongsTo
@@ -59,6 +61,29 @@ class Siniestro extends Model
     public function totalGastos(): float
     {
         return (float) $this->gastos()->sum('monto');
+    }
+
+    /** Gastos que la aseguradora reintegra / no reintegra (traslados, etc.). */
+    public function totalReintegrable(): float
+    {
+        return (float) $this->gastos()->where('reintegrable', true)->sum('monto');
+    }
+
+    public function totalNoReintegrable(): float
+    {
+        return (float) $this->gastos()->where('reintegrable', false)->sum('monto');
+    }
+
+    /** "13:50" o null */
+    public function horaTexto(): ?string
+    {
+        return $this->hora ? substr((string) $this->hora, 0, 5) : null;
+    }
+
+    /** @return array<int, array{nombre:string, domicilio:string}> */
+    public function listaTestigos(): array
+    {
+        return array_values(array_filter((array) $this->testigos, fn ($t) => trim($t['nombre'] ?? '') !== ''));
     }
 
     public function estadoNombre(): string

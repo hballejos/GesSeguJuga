@@ -12,7 +12,8 @@
         </div>
     </div>
     <div class="acciones">
-        <a class="btn" href="{{ route('siniestros.legajo', $s) }}" target="_blank">Ver legajo (imprimir/PDF)</a>
+        <a class="btn" href="{{ route('siniestros.presentacion', $s) }}">Presentación a la aseguradora</a>
+        <a class="btn sec" href="{{ route('siniestros.legajo', $s) }}" target="_blank">Ver legajo (imprimir/PDF)</a>
         <a class="btn sec" href="{{ route('siniestros.zip', $s) }}">Descargar legajo .zip</a>
         <a class="btn sec" href="{{ route('jugadores.show', $s->jugador) }}">Ficha del jugador</a>
     </div>
@@ -20,9 +21,10 @@
 
 <div class="grilla g4" style="margin-bottom:16px">
     <div class="tarjeta"><div class="etiqueta">Atenciones</div><div class="valor">{{ $s->atenciones->count() }}</div></div>
-    <div class="tarjeta"><div class="etiqueta">Gastos pagados por el club</div><div class="valor">{{ pesos($totalGastos) }}</div></div>
+    <div class="tarjeta"><div class="etiqueta">Gastos pagados por el club</div><div class="valor">{{ pesos($totalGastos) }}</div>
+        @if ($totalGastos > $totalReintegrable)<div class="suave" style="font-size:12px">{{ pesos($totalGastos - $totalReintegrable) }} no reintegrable · se piden {{ pesos($totalReintegrable) }}</div>@endif</div>
     <div class="tarjeta ok"><div class="etiqueta">Reintegrado por el seguro</div><div class="valor">{{ pesos($s->monto_reintegrado) }}</div></div>
-    <div class="tarjeta {{ $totalGastos - $s->monto_reintegrado > 0 ? 'mal' : '' }}"><div class="etiqueta">Pendiente de reintegro</div><div class="valor">{{ pesos(max(0, $totalGastos - (float) $s->monto_reintegrado)) }}</div></div>
+    <div class="tarjeta {{ $totalReintegrable - $s->monto_reintegrado > 0 ? 'mal' : '' }}"><div class="etiqueta">Pendiente de reintegro</div><div class="valor">{{ pesos(max(0, $totalReintegrable - (float) $s->monto_reintegrado)) }}</div></div>
 </div>
 
 {{-- ---------- Datos y estado ---------- --}}
@@ -32,7 +34,12 @@
         <div class="dato"><b>Aseguradora</b>{{ $s->aseguradora?->nombre ?? '—' }}</div>
         <div class="dato"><b>N° de siniestro</b>{{ $s->numero_siniestro ?: '—' }}</div>
         <div class="dato"><b>Fecha de denuncia</b>{{ $s->fecha_denuncia ? fecha($s->fecha_denuncia) : '—' }}</div>
+        <div class="dato"><b>Hora</b>{{ $s->horaTexto() ?? '—' }}</div>
+        <div class="dato"><b>Acta policial</b>{{ $s->acta_policial === null ? '—' : ($s->acta_policial ? 'Sí' : 'No') }}</div>
     </div>
+    @if ($s->listaTestigos())
+        <div class="dato"><b>Testigos</b>{{ collect($s->listaTestigos())->map(fn ($t) => $t['nombre'].($t['domicilio'] ? ' ('.$t['domicilio'].')' : ''))->implode(' · ') }}</div>
+    @endif
     <div class="dato"><b>Detalle</b><div class="texto-largo">{{ $s->detalle }}</div></div>
 
     <details>
@@ -44,16 +51,18 @@
                     @foreach (\App\Models\Siniestro::ESTADOS as $k => $v)<option value="{{ $k }}" @selected($s->estado === $k)>{{ $v }}</option>@endforeach
                 </select></div>
                 <div class="campo"><label>Fecha del siniestro</label><input type="date" name="fecha" value="{{ $s->fecha->format('Y-m-d') }}" required></div>
+                <div class="campo"><label>Hora</label><input type="time" name="hora" value="{{ $s->horaTexto() }}"></div>
                 <div class="campo"><label>Lugar</label><input type="text" name="lugar" value="{{ $s->lugar }}"></div>
                 <div class="campo"><label>Fecha de denuncia</label><input type="date" name="fecha_denuncia" value="{{ $s->fecha_denuncia?->format('Y-m-d') }}"></div>
-                <div class="campo"><label>Aseguradora</label><select name="aseguradora_id">
-                    <option value="">—</option>
+                <div class="campo"><label>Aseguradora *</label><select name="aseguradora_id" required>
+                    <option value="">— elegir —</option>
                     @foreach ($aseguradoras as $a)<option value="{{ $a->id }}" @selected($s->aseguradora_id === $a->id)>{{ $a->nombre }}</option>@endforeach
                 </select></div>
                 <div class="campo"><label>N° de siniestro</label><input type="text" name="numero_siniestro" value="{{ $s->numero_siniestro }}"></div>
                 <div class="campo"><label>Monto reintegrado ($)</label><input type="number" step="0.01" min="0" name="monto_reintegrado" value="{{ $s->monto_reintegrado }}"></div>
             </div>
-            <div class="campo"><label>Detalle</label><textarea name="detalle" style="min-height:180px" required>{{ $s->detalle }}</textarea></div>
+            <div class="campo"><label>Detalle (va como "Descripción del hecho" en la denuncia)</label><textarea name="detalle" style="min-height:180px" required>{{ $s->detalle }}</textarea></div>
+            @include('siniestros._datos_denuncia', ['s' => $s])
             <button class="btn">Guardar</button>
         </form>
         @can('siniestros.eliminar')
@@ -142,12 +151,19 @@
     <h2>Gastos (pagados por el club contra factura)</h2>
     <p class="ayuda" style="margin-top:-6px">Estos gastos arman el legajo para pedir el reintegro. <b>No se cuentan en Caja.</b></p>
     <div class="tabla-env"><table>
-        <thead><tr><th>Fecha</th><th>Concepto</th><th>Proveedor</th><th>Comprobante</th><th>Atención</th><th class="num">Monto</th><th>Archivo</th>@can('siniestros.eliminar')<th></th>@endcan</tr></thead>
+        <thead><tr><th>Fecha</th><th>Tipo</th><th>Concepto</th><th>Proveedor</th><th>Comprobante</th><th>Atención</th><th class="num">Monto</th><th>Archivo</th>@can('siniestros.eliminar')<th></th>@endcan</tr></thead>
         <tbody>
         @forelse ($s->gastos as $g)
             <tr>
                 <td>{{ fecha($g->fecha) }}</td>
-                <td>{{ $g->concepto }}</td>
+                <td>{{ $g->tipo ?? '—' }}</td>
+                <td>{{ $g->concepto }}
+                    @if (! $g->reintegrable)<span class="cartel gris" title="La aseguradora no reintegra este gasto">no reintegrable</span>@endif
+                    @can('siniestros.editar')
+                        <form method="POST" action="{{ route('gastos.reintegrable', $g) }}" class="inline">@csrf
+                            <button class="btn sec chico" style="padding:1px 6px;font-size:11px" title="Cambiar">{{ $g->reintegrable ? 'marcar no reintegrable' : 'marcar reintegrable' }}</button></form>
+                    @endcan
+                </td>
                 <td>{{ $g->proveedor }}</td>
                 <td>{{ $g->comprobante_numero }}</td>
                 <td>{{ $g->atencion ? fecha($g->atencion->fecha).' '.$g->atencion->tipo : '' }}</td>
@@ -170,10 +186,16 @@
                 @endcan
             </tr>
         @empty
-            <tr><td colspan="8" class="suave">Sin gastos cargados.</td></tr>
+            <tr><td colspan="9" class="suave">Sin gastos cargados.</td></tr>
         @endforelse
         </tbody>
-        <tfoot><tr><td colspan="5">Total gastos</td><td class="num">{{ pesos($totalGastos) }}</td><td colspan="2"></td></tr></tfoot>
+        <tfoot>
+            <tr><td colspan="6">Total gastos</td><td class="num">{{ pesos($totalGastos) }}</td><td colspan="2"></td></tr>
+            @if ($s->gastos->where('reintegrable', false)->isNotEmpty())
+                <tr><td colspan="6">No reintegrables (traslados, etc.)</td><td class="num">{{ pesos($s->gastos->where('reintegrable', false)->sum('monto')) }}</td><td colspan="2"></td></tr>
+                <tr><td colspan="6"><b>A pedir a la aseguradora</b></td><td class="num"><b>{{ pesos($s->gastos->where('reintegrable', true)->sum('monto')) }}</b></td><td colspan="2"></td></tr>
+            @endif
+        </tfoot>
     </table></div>
 
     <details>
@@ -182,6 +204,10 @@
             @csrf
             <div class="fila">
                 <div class="campo"><label>Fecha *</label><input type="date" name="fecha" value="{{ now()->format('Y-m-d') }}" required></div>
+                <div class="campo"><label>Tipo</label><select name="tipo">
+                    <option value="">—</option>
+                    @foreach (\App\Models\GastoSiniestro::TIPOS as $t)<option value="{{ $t }}">{{ $t }}@if ($s->aseguradora && ! $s->aseguradora->reintegra($t)) (no reintegrable)@endif</option>@endforeach
+                </select></div>
                 <div class="campo"><label>Concepto *</label><input type="text" name="concepto" placeholder="Resonancia de rodilla" required></div>
                 <div class="campo"><label>Proveedor</label><input type="text" name="proveedor"></div>
                 <div class="campo"><label>N° factura / comprobante</label><input type="text" name="comprobante_numero"></div>

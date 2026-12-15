@@ -9,9 +9,18 @@ class Aseguradora extends Model
 {
     protected $table = 'aseguradoras';
 
-    protected $fillable = ['nombre', 'telefono', 'email', 'contacto', 'notas', 'activa'];
+    /** Formularios de presentación de siniestros que sabe armar el sistema */
+    public const FORMATOS = ['sancor' => 'SANCOR Seguros (denuncia de accidentes personales + solicitud de pago)'];
 
-    protected $casts = ['activa' => 'boolean'];
+    protected $fillable = ['nombre', 'telefono', 'email', 'contacto', 'notas', 'activa', 'formato', 'no_reintegrables'];
+
+    protected $casts = ['activa' => 'boolean', 'no_reintegrables' => 'array'];
+
+    /** ¿Reintegra este tipo de gasto? */
+    public function reintegra(?string $tipo): bool
+    {
+        return ! $tipo || ! in_array($tipo, (array) $this->no_reintegrables, true);
+    }
 
     public function polizas(): HasMany
     {

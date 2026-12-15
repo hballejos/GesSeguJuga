@@ -21,6 +21,7 @@ class SiniestroController extends Controller
 
         $siniestros = Siniestro::with(['jugador', 'aseguradora'])
             ->withSum('gastos', 'monto')
+            ->withSum(['gastos as reintegrable_sum' => fn ($g) => $g->where('reintegrable', true)], 'monto')
             ->when($estado === 'abiertos', fn ($q) => $q->whereNotIn('estado', ['reintegrado', 'cerrado']))
             ->when($estado !== 'abiertos' && $estado !== 'todos', fn ($q) => $q->where('estado', $estado))
             ->when($request->filled('q'), fn ($q) => $q->whereHas('jugador', fn ($j) => $j->buscar($request->query('q'))))
@@ -49,12 +50,19 @@ class SiniestroController extends Controller
             'lugar' => ['nullable', 'string', 'max:160'],
             'detalle' => ['required', 'string', 'max:60000'],
             'fecha_denuncia' => ['nullable', 'date', 'after_or_equal:fecha'],
-            'aseguradora_id' => ['nullable', 'exists:aseguradoras,id'],
+            'aseguradora_id' => ['required', 'exists:aseguradoras,id'],
             'numero_siniestro' => ['nullable', 'string', 'max:60'],
+            'hora' => ['nullable', 'date_format:H:i'],
+            'testigos' => ['nullable', 'array', 'max:3'],
+            'testigos.*.nombre' => ['nullable', 'string', 'max:120'],
+            'testigos.*.domicilio' => ['nullable', 'string', 'max:160'],
+            'acta_policial' => ['nullable', Rule::in(['0', '1'])],
+            'accidentes_previos' => ['nullable', 'string', 'max:255'],
             'archivos' => ['nullable', 'array', 'max:20'],
             'archivos.*' => AdjuntoController::REGLAS_ARCHIVO,
         ]);
         $d['estado'] = ! empty($d['fecha_denuncia']) ? 'denunciado' : 'abierto';
+        $d = $this->normalizar($d);
 
         $siniestro = Siniestro::create(collect($d)->except('archivos')->all());
         AdjuntoController::guardarArchivos($request, $siniestro, $request->input('tipo_documento', 'Ficha del partido'));
@@ -71,6 +79,7 @@ class SiniestroController extends Controller
             'aseguradoras' => Aseguradora::orderBy('nombre')->get(),
             'profesionales' => Profesional::where('activo', true)->orWhereIn('id', $siniestro->atenciones->pluck('profesional_id')->filter()->all())->orderBy('especialidad')->orderBy('apellido')->get()->groupBy('especialidad'),
             'totalGastos' => (float) $siniestro->gastos->sum('monto'),
+            'totalReintegrable' => (float) $siniestro->gastos->where('reintegrable', true)->sum('monto'),
         ]);
     }
 
@@ -81,12 +90,19 @@ class SiniestroController extends Controller
             'lugar' => ['nullable', 'string', 'max:160'],
             'detalle' => ['required', 'string', 'max:60000'],
             'fecha_denuncia' => ['nullable', 'date', 'after_or_equal:fecha'],
-            'aseguradora_id' => ['nullable', 'exists:aseguradoras,id'],
+            'aseguradora_id' => ['required', 'exists:aseguradoras,id'],
             'numero_siniestro' => ['nullable', 'string', 'max:60'],
             'estado' => ['required', Rule::in(array_keys(Siniestro::ESTADOS))],
             'monto_reintegrado' => ['nullable', 'numeric', 'min:0'],
+            'hora' => ['nullable', 'date_format:H:i'],
+            'testigos' => ['nullable', 'array', 'max:3'],
+            'testigos.*.nombre' => ['nullable', 'string', 'max:120'],
+            'testigos.*.domicilio' => ['nullable', 'string', 'max:160'],
+            'acta_policial' => ['nullable', Rule::in(['0', '1'])],
+            'accidentes_previos' => ['nullable', 'string', 'max:255'],
         ]);
         $d['monto_reintegrado'] = $d['monto_reintegrado'] ?? 0;
+        $d = $this->normalizar($d);
         $siniestro->update($d);
 
         return back()->with('ok', 'Siniestro actualizado.');
@@ -155,10 +171,32 @@ class SiniestroController extends Controller
     }
 
     // ---------- Gastos (no van a Caja) ----------
+    /** Cambia un gasto entre reintegrable y no reintegrable. */
+    public function reintegrable(GastoSiniestro $gasto)
+    {
+        $gasto->update(['reintegrable' => ! $gasto->reintegrable]);
+
+        return back()->with('ok', 'El gasto quedó como '.($gasto->reintegrable ? 'reintegrable' : 'NO reintegrable').'.');
+    }
+
+    /** Testigos sin filas vacías y acta policial como sí/no/sin dato. */
+    private function normalizar(array $d): array
+    {
+        if (array_key_exists('testigos', $d)) {
+            $d['testigos'] = array_values(array_filter(array_map(fn ($t) => [
+                'nombre' => trim($t['nombre'] ?? ''), 'domicilio' => trim($t['domicilio'] ?? ''),
+            ], (array) $d['testigos']), fn ($t) => $t['nombre'] !== '')) ?: null;
+        }
+        $d['acta_policial'] = isset($d['acta_policial']) && $d['acta_policial'] !== '' ? (bool) $d['acta_policial'] : null;
+
+        return $d;
+    }
+
     public function agregarGasto(Request $request, Siniestro $siniestro)
     {
         $d = $request->validate([
             'fecha' => ['required', 'date'],
+            'tipo' => ['nullable', Rule::in(GastoSiniestro::TIPOS)],
             'concepto' => ['required', 'string', 'max:160'],
             'proveedor' => ['nullable', 'string', 'max:160'],
             'comprobante_numero' => ['nullable', 'string', 'max:60'],
@@ -167,6 +205,11 @@ class SiniestroController extends Controller
             'archivos' => ['nullable', 'array', 'max:10'],
             'archivos.*' => AdjuntoController::REGLAS_ARCHIVO,
         ]);
+        $d['tipo'] = ($d['tipo'] ?? null) ?: GastoSiniestro::tipoPorConcepto($d['concepto']);
+        // Reintegrable según la aseguradora (por ejemplo SANCOR no reintegra traslados); se puede cambiar después
+        $d['reintegrable'] = $request->has('reintegrable')
+            ? $request->boolean('reintegrable')
+            : ($siniestro->aseguradora?->reintegra($d['tipo'] ?? null) ?? true);
         $gasto = $siniestro->gastos()->create(collect($d)->except('archivos')->all());
         AdjuntoController::guardarArchivos($request, $gasto, 'Factura / comprobante');
 
@@ -186,7 +229,7 @@ class SiniestroController extends Controller
     {
         $siniestro->load(['jugador.tutores', 'jugador.coberturas.poliza.aseguradora', 'aseguradora', 'adjuntos', 'atenciones.adjuntos', 'atenciones.profesional', 'gastos.adjuntos', 'gastos.atencion']);
 
-        return view('siniestros.legajo', ['s' => $siniestro, 'totalGastos' => (float) $siniestro->gastos->sum('monto')]);
+        return view('siniestros.legajo', ['s' => $siniestro]);
     }
 
     /** ZIP con el resumen (HTML) y todos los archivos ordenados por carpeta. */
@@ -202,7 +245,7 @@ class SiniestroController extends Controller
         $zip = new \ZipArchive;
         $zip->open($tmp, \ZipArchive::OVERWRITE);
 
-        $html = view('siniestros.legajo', ['s' => $siniestro, 'totalGastos' => (float) $siniestro->gastos->sum('monto'), 'paraZip' => true])->render();
+        $html = view('siniestros.legajo', ['s' => $siniestro, 'paraZip' => true])->render();
         $zip->addFromString('00_Resumen.html', $html);
 
         $disco = Storage::disk('local');

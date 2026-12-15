@@ -35,6 +35,8 @@
         <div class="fila">
             <div class="campo" style="grid-column:span 2"><label>Dirección</label><input type="text" name="direccion" value="{{ old('direccion', $jugador->direccion) }}"></div>
             <div class="campo"><label>Localidad</label><input type="text" name="localidad" value="{{ old('localidad', $jugador->localidad) }}"></div>
+            <div class="campo"><label>Cód. postal</label><input type="text" name="codigo_postal" value="{{ old('codigo_postal', $jugador->codigo_postal) }}" maxlength="10" placeholder="{{ cfg('club_cp') }}"></div>
+            <div class="campo"><label>Provincia</label><input type="text" name="provincia" value="{{ old('provincia', $jugador->provincia) }}" maxlength="60" placeholder="{{ cfg('club_provincia') }}"></div>
             <div class="campo"><label>Celular del jugador</label><input type="tel" name="telefono" value="{{ old('telefono', $jugador->telefono) }}" placeholder="2914123456"></div>
             <div class="campo"><label>Email del jugador</label><input type="email" name="email" value="{{ old('email', $jugador->email) }}"></div>
         </div>

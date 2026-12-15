@@ -226,3 +226,11 @@ code{background:var(--gris-fondo);padding:1px 5px;border-radius:4px;font-size:12
 fieldset[disabled] .permisos-modulo{opacity:.75}
 .pasos{padding-left:20px;margin:0 0 14px} .pasos li{margin-bottom:12px}
 .codigo-google{font:700 34px/1.2 ui-monospace,Consolas,monospace;letter-spacing:.12em;margin:8px 0;padding:10px 16px;border:2px dashed var(--primario);border-radius:10px;display:inline-block;user-select:all}
+.controles{list-style:none;padding:0;margin:0}
+.controles li{padding:6px 0;border-bottom:1px solid var(--borde);display:flex;gap:8px;align-items:flex-start}
+.controles li:last-child{border-bottom:0}
+.controles .icono{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;font-size:12px;font-weight:700;flex:none}
+.controles .ok .icono{background:var(--ok-fondo,#e6f4ea);color:var(--ok,#137333)}
+.controles .aviso .icono{background:var(--aviso-fondo);color:var(--aviso)}
+.controles .falta .icono{background:var(--mal-fondo,#fce8e6);color:var(--mal,#c5221f)}
+.controles .falta{font-weight:600}

@@ -57,21 +57,49 @@
     <p class="suave">Sin atenciones.</p>
 @endforelse
 
-<h2>Gastos para reintegro</h2>
+@php($reint = $s->gastos->where('reintegrable', true)->values())
+@php($noReint = $s->gastos->where('reintegrable', false)->values())
+@php($totalReint = (float) $reint->sum('monto'))
+@php($totalNoReint = (float) $noReint->sum('monto'))
+<h2>Gastos a reintegrar</h2>
 <table>
-    <thead><tr><th>#</th><th>Fecha</th><th>Concepto</th><th>Proveedor</th><th>Comprobante</th><th class="num">Monto</th></tr></thead>
+    <thead><tr><th>#</th><th>Fecha</th><th>Tipo</th><th>Concepto</th><th>Proveedor</th><th>Comprobante</th><th class="num">Monto</th></tr></thead>
     <tbody>
-    @forelse ($s->gastos as $n => $g)
-        <tr><td>{{ $n + 1 }}</td><td>{{ fecha($g->fecha) }}</td><td>{{ $g->concepto }}</td><td>{{ $g->proveedor }}</td><td>{{ $g->comprobante_numero }}</td><td class="num">{{ pesos($g->monto) }}</td></tr>
+    @forelse ($reint as $n => $g)
+        <tr><td>{{ $n + 1 }}</td><td>{{ fecha($g->fecha) }}</td><td>{{ $g->tipo }}</td><td>{{ $g->concepto }}</td><td>{{ $g->proveedor }}</td><td>{{ $g->comprobante_numero }}</td><td class="num">{{ pesos($g->monto) }}</td></tr>
     @empty
-        <tr><td colspan="6" class="suave">Sin gastos.</td></tr>
+        <tr><td colspan="7" class="suave">Sin gastos reintegrables.</td></tr>
     @endforelse
     </tbody>
     <tfoot>
-        <tr><th colspan="5">TOTAL GASTADO</th><th class="num">{{ pesos($totalGastos) }}</th></tr>
-        <tr><th colspan="5">Reintegrado</th><th class="num">{{ pesos($s->monto_reintegrado) }}</th></tr>
-        <tr><th colspan="5">Pendiente de reintegro</th><th class="num">{{ pesos(max(0, $totalGastos - (float) $s->monto_reintegrado)) }}</th></tr>
+        <tr><th colspan="6">TOTAL A REINTEGRAR</th><th class="num">{{ pesos($totalReint) }}</th></tr>
     </tfoot>
+</table>
+
+@if ($noReint->isNotEmpty())
+    <h2>Gastos no reintegrables <small style="font-weight:400;text-transform:none">(no se solicitan a la aseguradora)</small></h2>
+    <table>
+        <thead><tr><th>#</th><th>Fecha</th><th>Tipo</th><th>Concepto</th><th>Proveedor</th><th>Comprobante</th><th class="num">Monto</th></tr></thead>
+        <tbody>
+        @foreach ($noReint as $n => $g)
+            <tr><td>{{ $n + 1 }}</td><td>{{ fecha($g->fecha) }}</td><td>{{ $g->tipo }}</td><td>{{ $g->concepto }}</td><td>{{ $g->proveedor }}</td><td>{{ $g->comprobante_numero }}</td><td class="num">{{ pesos($g->monto) }}</td></tr>
+        @endforeach
+        </tbody>
+        <tfoot>
+            <tr><th colspan="6">TOTAL NO REINTEGRABLE</th><th class="num">{{ pesos($totalNoReint) }}</th></tr>
+        </tfoot>
+    </table>
+@endif
+
+<h2>Resumen</h2>
+<table>
+    <tbody>
+        <tr><td>Total gastado por el club</td><td class="num">{{ pesos($totalReint + $totalNoReint) }}</td></tr>
+        <tr><td>No reintegrable (queda a cargo del club)</td><td class="num">{{ pesos($totalNoReint) }}</td></tr>
+        <tr><td><b>A reintegrar por la aseguradora</b></td><td class="num"><b>{{ pesos($totalReint) }}</b></td></tr>
+        <tr><td>Reintegrado</td><td class="num">{{ pesos($s->monto_reintegrado) }}</td></tr>
+        <tr><td><b>Pendiente de reintegro</b></td><td class="num"><b>{{ pesos(max(0, $totalReint - (float) $s->monto_reintegrado)) }}</b></td></tr>
+    </tbody>
 </table>
 
 @if (empty($paraZip))
