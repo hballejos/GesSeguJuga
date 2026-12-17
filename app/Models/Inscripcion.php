@@ -8,6 +8,15 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Inscripcion extends Model
 {
+    use \App\Models\Concerns\Auditable;
+
+    public const AUDITORIA_MODULO = 'Jugadores';
+
+    public function auditoriaNombre(): string
+    {
+        return 'la actividad '.($this->actividad?->nombre ?? '#'.$this->actividad_id).($this->categoria ? ' – '.$this->categoria->nombre : '').' de '.($this->jugador?->nombre_completo ?? 'jugador #'.$this->jugador_id);
+    }
+
     protected $table = 'inscripciones';
 
     protected $fillable = ['jugador_id', 'actividad_id', 'categoria_id', 'fecha_alta', 'activa', 'fecha_baja', 'monto_especial'];

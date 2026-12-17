@@ -11,6 +11,18 @@
     </div>
 </div>
 
+@if (session('existente') && ($ya = \App\Models\Jugador::find(session('existente'))))
+    <div class="panel" style="border-left:4px solid var(--aviso, #d97706)">
+        <h2 style="margin-top:0">Ese DNI ya está cargado</h2>
+        <p><b>{{ $ya->apellido }}, {{ $ya->nombre }}</b> — DNI {{ $ya->dni }}
+            @if ($ya->estado === 'activo') <span class="cartel ok">ya está en el período</span> @else <span class="cartel gris">histórico</span> @endif</p>
+        <p class="ayuda">No hace falta cargarlo de nuevo: sus datos, tutores y su historial (seguro, siniestros, cuotas) ya están guardados.</p>
+        <a class="btn" href="{{ route('jugadores.show', $ya) }}">{{ $ya->estado === 'activo' ? 'Ver su ficha' : 'Ver su ficha y darlo de alta en el período' }}</a>
+    </div>
+@endif
+
+<div class="panel" id="aviso-dni" hidden style="border-left:4px solid var(--aviso, #d97706)"></div>
+
 <form method="POST" action="{{ $nuevo ? route('jugadores.store') : route('jugadores.update', $jugador) }}">
     @csrf
     @unless ($nuevo) @method('PUT') @endunless
@@ -20,7 +32,8 @@
         <div class="fila">
             <div class="campo"><label>Apellido *</label><input type="text" name="apellido" value="{{ old('apellido', $jugador->apellido) }}" required></div>
             <div class="campo"><label>Nombre *</label><input type="text" name="nombre" value="{{ old('nombre', $jugador->nombre) }}" required></div>
-            <div class="campo"><label>DNI *</label><input type="text" inputmode="numeric" name="dni" value="{{ old('dni', $jugador->dni) }}" required></div>
+            <div class="campo"><label>DNI *</label><input type="text" inputmode="numeric" name="dni" value="{{ old('dni', $jugador->dni) }}" required
+                @if ($nuevo) data-buscar-dni="{{ route('jugadores.buscar') }}" @endif></div>
             <div class="campo"><label>Fecha de nacimiento</label><input type="date" name="fecha_nacimiento" value="{{ old('fecha_nacimiento', $jugador->fecha_nacimiento?->format('Y-m-d')) }}">
                 <div class="ayuda">Se usa para calcular la cuota por edad.</div></div>
             <div class="campo"><label>Sexo</label>
@@ -43,11 +56,17 @@
         <div class="campo"><label>Detalles / observaciones</label>
             <textarea name="detalles" placeholder="Alergias, datos a tener en cuenta, autorizaciones...">{{ old('detalles', $jugador->detalles) }}</textarea></div>
         <div class="fila">
-            <div class="campo"><label>Estado</label>
-                <select name="estado">
-                    <option value="activo" @selected(old('estado', $jugador->estado) === 'activo')>Activo</option>
-                    <option value="baja" @selected(old('estado', $jugador->estado) === 'baja')>Baja</option>
-                </select>
+            <div class="campo"><label>Situación</label>
+                @if ($nuevo)
+                    <div><span class="cartel ok">Entra al período</span></div>
+                    <div class="ayuda">Un jugador nuevo queda dado de alta en el período y pendiente de alta en el seguro.</div>
+                @elseif ($jugador->estado === 'activo')
+                    <div><span class="cartel ok">En el período</span></div>
+                    <div class="ayuda">Para que deje de figurar, usá "Pasar a históricos" en su ficha.</div>
+                @else
+                    <div><span class="cartel gris">Histórico</span></div>
+                    <div class="ayuda">Para que vuelva a jugar, usá "Dar de alta en el período" en su ficha.</div>
+                @endif
             </div>
             <div class="campo"><label>Descuento en la cuota (%)</label>
                 <input type="number" step="0.01" min="0" max="100" name="descuento_pct" value="{{ old('descuento_pct', $jugador->descuento_pct ?? 0) }}">
@@ -85,9 +104,9 @@
         <div class="grilla g2">
             <div class="panel">
                 <h2>Actividad</h2>
-                <div class="campo"><label>Actividad</label>
-                    <select name="actividad_id" data-actividad="nuevo">
-                        <option value="">— Sin actividad por ahora —</option>
+                <div class="campo"><label>Actividad *</label>
+                    <select name="actividad_id" data-actividad="nuevo" required>
+                        <option value="">— Elegí la actividad —</option>
                         @foreach ($actividades as $a)
                             <option value="{{ $a->id }}" @selected(old('actividad_id') == $a->id)>{{ $a->nombre }}</option>
                         @endforeach
@@ -119,6 +138,37 @@
 
     <button class="btn">Guardar</button>
 </form>
+
+@if ($nuevo)
+@push('scripts')
+<script>
+// Al escribir el DNI avisa si ya está cargado (activo o en históricos) para no cargarlo dos veces
+(function () {
+    var campo = document.querySelector('[data-buscar-dni]'), aviso = document.getElementById('aviso-dni');
+    if (!campo || !aviso) return;
+    campo.addEventListener('change', function () {
+        var dni = campo.value.replace(/\D+/g, '');
+        aviso.hidden = true;
+        if (dni.length < 6) return;
+        fetch(campo.getAttribute('data-buscar-dni') + '?q=' + encodeURIComponent(dni), {headers: {'Accept': 'application/json'}})
+            .then(function (r) { return r.json(); })
+            .then(function (lista) {
+                var j = lista.find(function (x) { return x.dni === dni; });
+                if (!j) return;
+                aviso.textContent = '';
+                var h = document.createElement('b');
+                h.textContent = 'Ese DNI ya está cargado: ' + j.texto + '. ';
+                var a = document.createElement('a');
+                a.href = j.url; a.className = 'btn chico';
+                a.textContent = j.historico ? 'Ver su ficha y darlo de alta en el período' : 'Ver su ficha';
+                aviso.appendChild(h); aviso.appendChild(a);
+                aviso.hidden = false;
+            }).catch(function () {});
+    });
+})();
+</script>
+@endpush
+@endif
 
 @if ($jugador->exists)
     <div class="panel" style="margin-top:16px">

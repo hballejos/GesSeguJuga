@@ -7,6 +7,15 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class CajaCierre extends Model
 {
+    use \App\Models\Concerns\Auditable;
+
+    public const AUDITORIA_MODULO = 'Caja';
+
+    public function auditoriaNombre(): string
+    {
+        return 'el cierre de caja del '.fecha($this->fecha);
+    }
+
     protected $table = 'caja_cierres';
 
     protected $fillable = [

@@ -8,6 +8,26 @@ use Illuminate\Support\Facades\Storage;
 
 class Adjunto extends Model
 {
+    use \App\Models\Concerns\Auditable;
+
+    public const AUDITORIA_MODULO = 'Documentos';
+
+    public function auditoriaNombre(): string
+    {
+        return 'el documento "'.$this->nombre_original.'"'.($this->tipo_documento ? ' ('.$this->tipo_documento.')' : '');
+    }
+
+    public function auditoriaJugadorId(): ?int
+    {
+        return match ($this->adjuntable_type) {
+            'jugador' => (int) $this->adjuntable_id,
+            'siniestro' => \App\Models\Siniestro::whereKey($this->adjuntable_id)->value('jugador_id'),
+            'atencion' => \App\Models\Siniestro::whereKey(\App\Models\Atencion::whereKey($this->adjuntable_id)->value('siniestro_id'))->value('jugador_id'),
+            'gasto' => \App\Models\Siniestro::whereKey(\App\Models\GastoSiniestro::whereKey($this->adjuntable_id)->value('siniestro_id'))->value('jugador_id'),
+            default => null,
+        };
+    }
+
     protected $table = 'adjuntos';
 
     /** Tipos de documento del jugador (carnet, DNI...) */

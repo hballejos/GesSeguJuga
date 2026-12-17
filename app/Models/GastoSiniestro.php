@@ -8,6 +8,20 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 class GastoSiniestro extends Model
 {
+    use \App\Models\Concerns\Auditable;
+
+    public const AUDITORIA_MODULO = 'Siniestros';
+
+    public function auditoriaNombre(): string
+    {
+        return 'el gasto "'.$this->concepto.'" ('.pesos($this->monto).') del siniestro #'.$this->siniestro_id;
+    }
+
+    public function auditoriaJugadorId(): ?int
+    {
+        return \App\Models\Siniestro::whereKey($this->siniestro_id)->value('jugador_id');
+    }
+
     protected $table = 'gastos_siniestro';
 
     public const TIPOS = ['Consulta', 'Estudio', 'Medicamentos', 'Kinesiología', 'Cirugía', 'Internación', 'Ortopedia / insumos', 'Traslado', 'Otro'];

@@ -19,8 +19,13 @@
         @php($r = request()->route()?->getName() ?? '')
         <nav>
             @can('inicio.ver')<a href="{{ route('inicio') }}" class="{{ $r === 'inicio' ? 'activo' : '' }}">Inicio</a>@endcan
-            @can('jugadores.ver')<a href="{{ route('jugadores.index') }}" class="{{ str_starts_with($r, 'jugadores') ? 'activo' : '' }}">Jugadores</a>@endcan
             @can('consulta.dni')<a href="{{ route('consulta') }}" class="{{ $r === 'consulta' ? 'activo' : '' }}">Consulta por DNI</a>@endcan
+
+            @include('partials.menu-grupo', ['id' => 'jugadores', 'titulo' => 'Jugadores', 'items' => [
+                ['Jugadores del período', 'jugadores.index', ['jugadores.index', 'jugadores.show', 'jugadores.edit', 'jugadores.ficha'], 'jugadores.ver'],
+                ['Nuevo jugador', 'jugadores.create', null, 'jugadores.editar'],
+                ['Jugadores históricos', 'jugadores.historicos', null, 'jugadores.ver'],
+            ]])
 
             @include('partials.menu-grupo', ['id' => 'cuotas', 'titulo' => 'Cuotas', 'items' => [
                 ['Cobrar cuota', 'pagos.buscar', ['pagos.buscar', 'pagos.create'], 'cuotas.cobrar'],
@@ -49,6 +54,7 @@
                 ['Importar padrón', 'importar.index', null, 'config.importar'],
                 ['Copias de seguridad', 'respaldos.index', 'respaldos.', 'config.respaldos'],
                 ['Datos del club', 'config.index', null, 'config.club'],
+                ['Auditoría', 'auditoria.index', 'auditoria.', 'config.auditoria'],
             ]])
         </nav>
         <div class="usuario">

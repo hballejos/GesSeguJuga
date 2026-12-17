@@ -9,6 +9,15 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /** Un jugador asegurado en una póliza: desde el alta hasta la baja. */
 class Cobertura extends Model
 {
+    use \App\Models\Concerns\Auditable;
+
+    public const AUDITORIA_MODULO = 'Seguros';
+
+    public function auditoriaNombre(): string
+    {
+        return 'el seguro de '.($this->jugador?->nombre_completo ?? 'jugador #'.$this->jugador_id).' en la póliza '.($this->poliza?->nombre ?? '#'.$this->poliza_id);
+    }
+
     protected $table = 'coberturas';
 
     protected $fillable = ['jugador_id', 'poliza_id', 'aseguradora_id', 'numero', 'alta', 'baja', 'notas', 'envio_alta_id', 'envio_baja_id'];

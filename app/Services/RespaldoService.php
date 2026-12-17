@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use RuntimeException;
 use Throwable;
@@ -354,6 +355,7 @@ class RespaldoService
                 ->get(['clave', 'valor'])->map(fn ($r) => (array) $r)->all();
             $historial = DB::table('respaldos')->get()->map(fn ($r) => (array) $r)->all();
             $indice = DB::table('respaldo_archivos')->get()->map(fn ($r) => (array) $r)->all();
+            $auditoria = $this->guardarAuditoria();
 
             // 2) La base
             $conexion = config('database.connections.'.config('database.default'));
@@ -373,7 +375,7 @@ class RespaldoService
                     $rescate = ImportarSql::desdeConfig($conexion);
                     $rescate->vaciar();
                     $rescate->importar($gzPrevia);
-                    $this->reponerConservado($config, $historial, $indice);
+                    $this->reponerConservado($config, $historial, $indice, $auditoria);
                 } catch (Throwable $e2) {
                     report($e2);
                     throw new RuntimeException("Falló a la mitad ({$motivo}) y no se pudo volver atrás solo. Restaurá la copia \"antes de restaurar\" del historial (o el archivo {$zipRescate}) con phpMyAdmin.");
@@ -385,7 +387,7 @@ class RespaldoService
             Artisan::call('migrate', ['--force' => true]); // por si la copia es de una versión anterior
 
             // 3) Volver a poner lo conservado
-            $this->reponerConservado($config, $historial, $indice);
+            $this->reponerConservado($config, $historial, $indice, $auditoria);
             $usuarios = DB::table('users')->pluck('id')->flip();
 
             // 4) Archivos adjuntos
@@ -409,6 +411,9 @@ class RespaldoService
             ]);
         } finally {
             $this->borrarDirectorio(storage_path('app/private/respaldos/restaurar'));
+            if (isset($auditoria) && $auditoria) {
+                @unlink($auditoria);
+            }
             $candado->release();
         }
     }
@@ -461,7 +466,7 @@ class RespaldoService
     }
 
     /** Después de importar: vuelve a poner la configuración de copias, el historial y el índice de adjuntos. */
-    private function reponerConservado(array $config, array $historial, array $indice): void
+    private function reponerConservado(array $config, array $historial, array $indice, ?string $auditoria = null): void
     {
         DB::purge();
         DB::reconnect();
@@ -486,7 +491,54 @@ class RespaldoService
                 DB::table('respaldo_archivos')->insert($a);
             }
         }
+        $this->reponerAuditoria($auditoria);
         Cache::forget('configuracion');
+    }
+
+    /** La auditoría no se pierde al restaurar: se guarda aparte (una fila JSON por línea) y se vuelve a poner. */
+    private function guardarAuditoria(): ?string
+    {
+        if (! Schema::hasTable('auditoria')) {
+            return null;
+        }
+        $archivo = storage_path('app/private/respaldos/auditoria_'.Str::random(8).'.jsonl');
+        @mkdir(dirname($archivo), 0700, true);
+        $f = fopen($archivo, 'w');
+        foreach (DB::table('auditoria')->orderBy('id')->cursor() as $r) {
+            fwrite($f, json_encode((array) $r, JSON_UNESCAPED_UNICODE)."\n");
+        }
+        fclose($f);
+
+        return $archivo;
+    }
+
+    private function reponerAuditoria(?string $archivo): void
+    {
+        if (! $archivo || ! is_file($archivo) || ! Schema::hasTable('auditoria')) {
+            return;
+        }
+        $usuarios = DB::table('users')->pluck('id')->flip();
+        DB::table('auditoria')->delete();
+        $lote = [];
+        $f = fopen($archivo, 'r');
+        while (($linea = fgets($f)) !== false) {
+            $r = json_decode($linea, true);
+            if (! is_array($r)) {
+                continue;
+            }
+            if ($r['user_id'] && ! isset($usuarios[$r['user_id']])) {
+                $r['user_id'] = null;
+            }
+            $lote[] = $r;
+            if (count($lote) >= 300) {
+                DB::table('auditoria')->insert($lote);
+                $lote = [];
+            }
+        }
+        fclose($f);
+        if ($lote) {
+            DB::table('auditoria')->insert($lote);
+        }
     }
 
     /** @return array{0:string, 1:?string} */

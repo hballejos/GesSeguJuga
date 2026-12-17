@@ -7,6 +7,15 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class CajaMovimiento extends Model
 {
+    use \App\Models\Concerns\Auditable;
+
+    public const AUDITORIA_MODULO = 'Caja';
+
+    public function auditoriaNombre(): string
+    {
+        return 'el movimiento de caja "'.$this->descripcion.'" ('.$this->tipo.' '.pesos($this->monto).')';
+    }
+
     protected $table = 'caja_movimientos';
 
     protected $fillable = [

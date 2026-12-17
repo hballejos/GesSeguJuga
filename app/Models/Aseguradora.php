@@ -7,6 +7,15 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Aseguradora extends Model
 {
+    use \App\Models\Concerns\Auditable;
+
+    public const AUDITORIA_MODULO = 'Seguros';
+
+    public function auditoriaNombre(): string
+    {
+        return 'la aseguradora '.$this->nombre;
+    }
+
     protected $table = 'aseguradoras';
 
     /** Formularios de presentación de siniestros que sabe armar el sistema */

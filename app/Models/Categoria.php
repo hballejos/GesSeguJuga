@@ -8,6 +8,15 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Categoria extends Model
 {
+    use \App\Models\Concerns\Auditable;
+
+    public const AUDITORIA_MODULO = 'Configuración';
+
+    public function auditoriaNombre(): string
+    {
+        return 'la categoría '.$this->nombre;
+    }
+
     protected $table = 'categorias';
 
     protected $fillable = ['actividad_id', 'nombre', 'activa'];

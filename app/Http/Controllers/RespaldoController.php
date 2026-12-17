@@ -123,6 +123,7 @@ class RespaldoController extends Controller
         if ($r['estado'] !== 'ok') {
             return response()->json(['estado' => $r['estado'], 'mensaje' => match ($r['estado']) {
                 'denegado' => 'No se dio el permiso en Google. Podés intentar de nuevo.',
+                'sin_drive' => 'Google conectó sin el permiso de Drive: en la pantalla de permisos hay que tildar "Ver, editar, crear y borrar solo los archivos de Google Drive que uses con esta app". Quitá el acceso en myaccount.google.com/connections y pedí un código nuevo.',
                 'vencido' => 'El código venció. Pedí uno nuevo.',
                 default => 'Esperando que aceptes en Google…',
             }]);
@@ -198,6 +199,8 @@ class RespaldoController extends Controller
             return back()->with('error', $e->getMessage());
         }
 
+        \App\Support\Auditor::registrar('respaldo', 'Copias de seguridad', 'Hizo una copia de seguridad manual ('.$r->destinoNombre().'): '.($r->estado === 'ok' ? 'correcta' : 'con error'));
+
         return $r->estado === 'ok'
             ? back()->with('ok', 'Copia hecha. '.$r->mensaje)
             : back()->with('error', 'La copia falló: '.$r->mensaje);
@@ -205,6 +208,7 @@ class RespaldoController extends Controller
 
     public function descargar(Respaldo $respaldo)
     {
+        \App\Support\Auditor::registrar('descarga', 'Copias de seguridad', 'Descargó la copia de seguridad del '.$respaldo->created_at->format('d/m/Y H:i').' ('.$respaldo->destinoNombre().')');
         try {
             if ($respaldo->destino === 'local') {
                 $ruta = $this->servicio->rutaLocal($respaldo);
@@ -285,6 +289,8 @@ class RespaldoController extends Controller
 
             return back()->with('error', 'No se pudo restaurar: '.$e->getMessage());
         }
+
+        \App\Support\Auditor::registrar('restauracion', 'Copias de seguridad', 'Restauró '.$descripcion.'. Antes se guardó la copia '.$previa->archivo);
 
         // La tabla de sesiones se vació: la sesión actual se vuelve a guardar como nueva
         $manejador = $request->session()->getHandler();

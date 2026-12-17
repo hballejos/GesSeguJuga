@@ -18,6 +18,7 @@ class Permisos
             'jugadores.editar' => 'Cargar y editar jugadores, tutores, actividades, fotos y documentos',
             'jugadores.exportar' => 'Exportar el padrón a Excel',
             'jugadores.eliminar' => 'Eliminar jugadores, actividades y fotos',
+            'jugadores.inicio_periodo' => 'Pasar a TODOS los jugadores a históricos (inicio de período)',
         ],
         'Cuotas y cobros' => [
             'cuotas.ver' => 'Ver cuotas, deudores y recibos',
@@ -53,6 +54,7 @@ class Permisos
             'config.club' => 'Datos del club, logo y colores',
             'config.usuarios' => 'Usuarios y perfiles',
             'config.respaldos' => 'Copias de seguridad y restauración',
+            'config.auditoria' => 'Ver la auditoría (lo que hizo cada usuario)',
         ],
     ];
 

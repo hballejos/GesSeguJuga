@@ -7,6 +7,15 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class CajaCategoria extends Model
 {
+    use \App\Models\Concerns\Auditable;
+
+    public const AUDITORIA_MODULO = 'Configuración';
+
+    public function auditoriaNombre(): string
+    {
+        return 'el tipo de '.$this->tipo.' "'.$this->nombre.'"';
+    }
+
     protected $table = 'caja_categorias';
 
     public const COBRO_CUOTA = 'Cobro de cuota';

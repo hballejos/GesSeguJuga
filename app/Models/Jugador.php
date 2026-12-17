@@ -9,10 +9,25 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Support\Facades\DB;
 use App\Services\SegurosService;
+use App\Models\Concerns\Auditable;
+use App\Support\Auditor;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Jugador extends Model
 {
+    use Auditable;
+
+    public const AUDITORIA_MODULO = 'Jugadores';
+
+    /** El cambio de estado se anota como "alta en el período" / "pase a históricos", no como modificación */
+    public const AUDITORIA_IGNORAR = ['estado', 'fecha_baja'];
+
     protected $table = 'jugadores';
+
+    /** Datos del momento (no se guardan en la tabla de jugadores) para el período que se abre o se cierra */
+    public ?string $fechaAltaPeriodo = null;
+
+    public ?string $motivoBaja = null;
 
     protected $fillable = [
         'nombre', 'apellido', 'dni', 'fecha_nacimiento', 'sexo', 'direccion', 'localidad',
@@ -34,6 +49,51 @@ class Jugador extends Model
                 $j->fecha_baja = $j->estado === 'baja' ? ($j->fecha_baja ?? now()->toDateString()) : null;
             }
         });
+
+        // Abre o cierra el período del jugador y lo anota en la auditoría
+        static::saved(function (Jugador $j) {
+            if (! $j->wasRecentlyCreated && ! $j->wasChanged('estado')) {
+                return;
+            }
+            $abierto = $j->periodos()->whereNull('baja')->latest('alta')->first();
+            if ($j->estado === 'activo') {
+                if (! $abierto) {
+                    $p = $j->periodos()->create(['alta' => $j->fechaAltaPeriodo ?: now()->toDateString(), 'user_alta_id' => auth()->id()]);
+                    if (! $j->wasRecentlyCreated) {
+                        Auditor::registrar('alta_periodo', 'Jugadores', 'Dio de alta en el período a '.$j->auditoriaNombre().' (desde '.fecha($p->alta).')', $j);
+                    }
+                }
+            } elseif ($abierto) {
+                $baja = $j->fecha_baja ? $j->fecha_baja->toDateString() : now()->toDateString();
+                $abierto->update([
+                    'baja' => max($baja, $abierto->alta->toDateString()),
+                    'motivo_baja' => $j->motivoBaja ? mb_substr($j->motivoBaja, 0, 160) : null,
+                    'user_baja_id' => auth()->id(),
+                ]);
+                Auditor::registrar('baja_periodo', 'Jugadores', 'Pasó a históricos a '.$j->auditoriaNombre().($j->motivoBaja ? ' — '.$j->motivoBaja : ''), $j);
+            }
+            $j->fechaAltaPeriodo = $j->motivoBaja = null;
+        });
+    }
+
+    public function auditoriaNombre(): string
+    {
+        return 'al jugador '.$this->apellido.', '.$this->nombre.' (DNI '.$this->dni.')';
+    }
+
+    public function auditoriaJugadorId(): ?int
+    {
+        return $this->id;
+    }
+
+    public function periodos(): HasMany
+    {
+        return $this->hasMany(JugadorPeriodo::class)->orderByDesc('alta');
+    }
+
+    public function periodoActual(): HasOne
+    {
+        return $this->hasOne(JugadorPeriodo::class)->whereNull('baja')->latestOfMany('alta');
     }
 
     // ---------- Criterio único de mayúsculas (ver nombre_propio()) ----------

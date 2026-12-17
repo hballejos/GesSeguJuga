@@ -8,6 +8,15 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Actividad extends Model
 {
+    use \App\Models\Concerns\Auditable;
+
+    public const AUDITORIA_MODULO = 'Configuración';
+
+    public function auditoriaNombre(): string
+    {
+        return 'la actividad '.$this->nombre;
+    }
+
     protected $table = 'actividades';
 
     protected $fillable = ['nombre', 'activa'];

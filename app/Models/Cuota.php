@@ -8,6 +8,15 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Cuota extends Model
 {
+    use \App\Models\Concerns\Auditable;
+
+    public const AUDITORIA_MODULO = 'Cuotas';
+
+    public function auditoriaNombre(): string
+    {
+        return 'la cuota '.($this->concepto ?: $this->periodo).' de '.($this->jugador?->nombre_completo ?? 'jugador #'.$this->jugador_id).' ('.pesos($this->monto).')';
+    }
+
     protected $table = 'cuotas';
 
     protected $fillable = ['jugador_id', 'inscripcion_id', 'periodo', 'concepto', 'monto', 'pagado'];

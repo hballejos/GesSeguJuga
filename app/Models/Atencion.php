@@ -9,6 +9,20 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 class Atencion extends Model
 {
+    use \App\Models\Concerns\Auditable;
+
+    public const AUDITORIA_MODULO = 'Siniestros';
+
+    public function auditoriaNombre(): string
+    {
+        return 'la atención del '.fecha($this->fecha).' del siniestro #'.$this->siniestro_id;
+    }
+
+    public function auditoriaJugadorId(): ?int
+    {
+        return \App\Models\Siniestro::whereKey($this->siniestro_id)->value('jugador_id');
+    }
+
     protected $table = 'atenciones';
 
     public const TIPOS = ['Consulta', 'Guardia', 'Radiografía', 'Resonancia', 'Ecografía', 'Estudio', 'Kinesiología', 'Cirugía', 'Medicación', 'Otro'];

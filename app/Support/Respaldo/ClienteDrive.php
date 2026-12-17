@@ -82,8 +82,12 @@ class ClienteDrive
                 'slow_down' => 'lento',
                 'access_denied' => 'denegado',
                 'expired_token' => 'vencido',
-                default => throw new RuntimeException('Google no aceptó la conexión: '.($j['error_description'] ?? $j['error'] ?? 'error '.$r['codigo'])),
+                default => throw new RuntimeException('Google no aceptó la conexión: '.html_entity_decode((string) ($j['error_description'] ?? $j['error'] ?? 'error '.$r['codigo']), ENT_QUOTES)),
             }];
+        }
+        // Google deja destildar permisos: sin el de Drive no sirve
+        if (isset($j['scope']) && ! str_contains($j['scope'], 'auth/drive.file')) {
+            return ['estado' => 'sin_drive'];
         }
         if (empty($j['refresh_token'])) {
             throw new RuntimeException('Google no devolvió un permiso permanente. Quitá el acceso de "Gestión de Clubes" en tu cuenta de Google y volvé a conectar.');
@@ -301,6 +305,12 @@ class ClienteDrive
     {
         $j = json_decode($r['cuerpo'], true);
 
-        return (string) ($j['error']['message'] ?? $j['error_description'] ?? $j['error'] ?? substr($r['cuerpo'], 0, 200));
+        $m = html_entity_decode((string) ($j['error']['message'] ?? $j['error_description'] ?? $j['error'] ?? substr($r['cuerpo'], 0, 200)), ENT_QUOTES);
+        if (str_contains($m, 'insufficient authentication scopes')) {
+            $m .= ' — La cuenta se conectó sin el permiso de Drive. Desconectá, quitá el acceso en myaccount.google.com/connections'
+                .' y volvé a conectar tildando "Ver, editar, crear y borrar solo los archivos de Google Drive que uses con esta app".';
+        }
+
+        return $m;
     }
 }

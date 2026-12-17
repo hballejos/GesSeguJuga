@@ -7,6 +7,15 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Tutor extends Model
 {
+    use \App\Models\Concerns\Auditable;
+
+    public const AUDITORIA_MODULO = 'Jugadores';
+
+    public function auditoriaNombre(): string
+    {
+        return 'al tutor '.$this->apellido.', '.$this->nombre.($this->dni ? ' (DNI '.$this->dni.')' : '');
+    }
+
     protected $table = 'tutores';
 
     protected $fillable = ['nombre', 'apellido', 'dni', 'telefono', 'email'];

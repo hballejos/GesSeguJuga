@@ -23,7 +23,7 @@
             @else
                 <span class="cartel ok">CUOTA AL DÍA</span>
             @endif
-            @if ($jugador->estado === 'baja') <span class="cartel gris">DE BAJA</span> @endif
+            @if ($jugador->estado === 'baja') <span class="cartel gris">HISTÓRICO</span> @else <span class="cartel ok">EN EL PERÍODO</span> @endif
             @if ($jugador->exento) <span class="cartel azul">EXENTO DE CUOTA</span> @endif
             @if ((float) $jugador->descuento_pct > 0) <span class="cartel azul">{{ rtrim(rtrim(number_format($jugador->descuento_pct, 2, ',', ''), '0'), ',') }}% descuento</span> @endif
         </div>
@@ -53,6 +53,14 @@
         @can('jugadores.editar')<a class="btn sec" href="{{ route('jugadores.edit', $jugador) }}">Editar datos</a>@endcan
         <a class="btn sec" href="{{ route('jugadores.ficha', $jugador) }}" target="_blank">Ficha para imprimir</a>
         @can('siniestros.editar')<a class="btn sec" href="{{ route('siniestros.create', ['jugador' => $jugador->id]) }}">Cargar siniestro</a>@endcan
+        @can('jugadores.editar')
+            @if ($jugador->estado === 'activo')
+                <form method="POST" action="{{ route('jugadores.periodo.historicos') }}" class="inline" data-confirmar="¿Pasar a {{ $jugador->nombre_completo }} a históricos? Deja de figurar en el período, se cierran sus actividades y, si tiene seguro, queda en Seguros → Bajas pendientes.">
+                    @csrf <input type="hidden" name="ids[]" value="{{ $jugador->id }}">
+                    <button class="btn sec">Pasar a históricos</button>
+                </form>
+            @endif
+        @endcan
         @can('jugadores.eliminar')
             <form method="POST" action="{{ route('jugadores.destroy', $jugador) }}" class="inline" data-confirmar="¿Eliminar definitivamente a este jugador? (si tiene recibos no se puede: dalo de baja)">
                 @csrf @method('DELETE') <button class="btn peligro">Eliminar</button>
@@ -60,6 +68,24 @@
         @endcan
     </div>
 </div>
+
+{{-- ---------- Período ---------- --}}
+@if ($jugador->estado === 'baja')
+    <div class="panel" style="border-left:4px solid var(--aviso, #d97706)">
+        <h2 style="margin-top:0">Jugador histórico</h2>
+        <p style="margin-top:0">No está dado de alta en el período actual.
+            @if ($ultimo = $jugador->periodos->first()) Último período: {{ fecha($ultimo->alta) }} → {{ $ultimo->baja ? fecha($ultimo->baja) : 'hoy' }}@if ($ultimo->motivo_baja) ({{ $ultimo->motivo_baja }})@endif. @endif
+            Sus datos y su historial quedan guardados.</p>
+        @can('jugadores.editar')
+        <form method="POST" action="{{ route('jugadores.periodo.alta') }}">
+            @csrf
+            <input type="hidden" name="ids[]" value="{{ $jugador->id }}">
+            @include('jugadores._alta_periodo', ['sufijo' => 'per', 'actividades' => $todasActividades])
+            <button class="btn">Dar de alta en el período</button>
+        </form>
+        @endcan
+    </div>
+@endif
 
 <div class="grilla g2">
     {{-- ---------- Datos ---------- --}}
@@ -375,4 +401,35 @@
         @endforeach
     </div>
 @endif
+
+{{-- ---------- Historial ---------- --}}
+<div class="panel" id="historial">
+    <h2>Historial
+        @can('config.auditoria')<a class="btn sec chico" style="float:right" href="{{ route('auditoria.index', ['jugador' => $jugador->id]) }}">Ver en la auditoría</a>@endcan</h2>
+    <p class="ayuda" style="margin-top:0">Todo lo que pasó con el jugador: períodos en el club, actividades, seguro, siniestros, cobros, documentos y cambios de datos (con el usuario que los hizo).</p>
+    <div class="tabla-env"><table>
+        <thead><tr><th style="width:110px">Fecha</th><th style="width:100px">Tipo</th><th>Detalle</th><th style="width:140px">Usuario</th></tr></thead>
+        <tbody>
+        @forelse ($historial as $e)
+            <tr>
+                <td>{{ $e['fecha']->format('d/m/Y') }}@if ($e['fecha']->format('H:i') !== '00:00')<div class="suave">{{ $e['fecha']->format('H:i') }}</div>@endif</td>
+                <td><span class="cartel {{ $e['clase'] }}">{{ $e['tipo'] }}</span></td>
+                <td>
+                    @if ($e['url'])<a href="{{ $e['url'] }}">{{ $e['texto'] }}</a>@else{{ $e['texto'] }}@endif
+                    @if ($e['cambios'])
+                        <div class="suave" style="font-size:.85em">
+                            @foreach ($e['cambios'] as $campo => $v)
+                                <div>{{ str_replace('_', ' ', $campo) }}: <s>{{ $v[0] ?? '—' }}</s> → <b>{{ $v[1] ?? '—' }}</b></div>
+                            @endforeach
+                        </div>
+                    @endif
+                </td>
+                <td class="suave">{{ $e['usuario'] ?? '' }}</td>
+            </tr>
+        @empty
+            <tr><td colspan="4" class="suave">Sin movimientos.</td></tr>
+        @endforelse
+        </tbody>
+    </table></div>
+</div>
 @endsection

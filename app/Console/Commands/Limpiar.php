@@ -94,6 +94,7 @@ class Limpiar extends Command
             }
         });
 
+        \App\Support\Auditor::registrar('limpieza', 'Sistema', 'Limpieza de datos desde la consola: '.implode(', ', array_keys(array_filter(['cuotas y recibos' => $this->option('cuotas'), 'siniestros' => $this->option('siniestros'), 'caja' => $this->option('caja')]))).'. Copia previa: '.$copia->archivo);
         $this->info('Listo. Ya se puede empezar a trabajar.');
         if ($cuotas) {
             $this->line('Para generar las cuotas del mes: Cuotas del mes → Generar.');

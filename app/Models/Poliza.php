@@ -11,6 +11,15 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
 /** Póliza de una aseguradora (por ejemplo "SANCOR – Fútbol federado"), con las actividades que cubre y sus PDF. */
 class Poliza extends Model
 {
+    use \App\Models\Concerns\Auditable;
+
+    public const AUDITORIA_MODULO = 'Seguros';
+
+    public function auditoriaNombre(): string
+    {
+        return 'la póliza '.$this->nombre.($this->numero ? ' N° '.$this->numero : '');
+    }
+
     protected $table = 'polizas';
 
     protected $fillable = ['aseguradora_id', 'nombre', 'numero', 'vigencia_desde', 'vigencia_hasta', 'activa', 'notas'];

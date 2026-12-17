@@ -3,6 +3,7 @@
 use App\Http\Controllers\ActividadController;
 use App\Http\Controllers\AdjuntoController;
 use App\Http\Controllers\AseguradoraController;
+use App\Http\Controllers\AuditoriaController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CajaController;
 use App\Http\Controllers\ClaveController;
@@ -61,6 +62,7 @@ Route::middleware('auth')->group(function () {
     Route::middleware('permiso:jugadores.ver')->group(function () {
         Route::get('/jugadores', [JugadorController::class, 'index'])->name('jugadores.index');
         Route::get('/jugadores-buscar', [JugadorController::class, 'buscar'])->name('jugadores.buscar');
+        Route::get('/jugadores-historicos', [JugadorController::class, 'historicos'])->name('jugadores.historicos');
         Route::get('/jugadores/ficha-alta', [JugadorController::class, 'fichaAlta'])->name('jugadores.ficha-alta');
         Route::get('/jugadores/exportar', [JugadorController::class, 'exportar'])->name('jugadores.exportar')->middleware('permiso:jugadores.exportar');
         Route::get('/jugadores/nuevo', [JugadorController::class, 'create'])->name('jugadores.create')->middleware('permiso:jugadores.editar');
@@ -77,6 +79,16 @@ Route::middleware('auth')->group(function () {
         Route::delete('/jugadores/{jugador}/tutores/{tutor}', [JugadorController::class, 'quitarTutor'])->name('jugadores.tutores.destroy');
         Route::post('/jugadores/{jugador}/inscripciones', [JugadorController::class, 'agregarInscripcion'])->name('jugadores.inscripciones.store');
         Route::put('/inscripciones/{inscripcion}', [JugadorController::class, 'actualizarInscripcion'])->name('inscripciones.update');
+        Route::post('/jugadores-periodo/alta', [JugadorController::class, 'darAltaPeriodo'])->name('jugadores.periodo.alta');
+        Route::post('/jugadores-periodo/historicos', [JugadorController::class, 'pasarHistoricos'])->name('jugadores.periodo.historicos');
+    });
+    Route::post('/jugadores-periodo/todos', [JugadorController::class, 'todosHistoricos'])->name('jugadores.periodo.todos')->middleware('permiso:jugadores.inicio_periodo');
+
+    // ---------- Auditoría ----------
+    Route::middleware('permiso:config.auditoria')->group(function () {
+        Route::get('/config/auditoria', [AuditoriaController::class, 'index'])->name('auditoria.index');
+        Route::get('/config/auditoria/exportar', [AuditoriaController::class, 'exportar'])->name('auditoria.exportar');
+        Route::get('/config/auditoria/{auditoria}', [AuditoriaController::class, 'show'])->name('auditoria.show')->whereNumber('auditoria');
     });
     Route::middleware('permiso:jugadores.eliminar')->group(function () {
         Route::delete('/jugadores/{jugador}', [JugadorController::class, 'destroy'])->name('jugadores.destroy');

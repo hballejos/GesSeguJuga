@@ -9,6 +9,15 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /** Un listado de altas o de bajas mandado a la aseguradora. */
 class SeguroEnvio extends Model
 {
+    use \App\Models\Concerns\Auditable;
+
+    public const AUDITORIA_MODULO = 'Seguros';
+
+    public function auditoriaNombre(): string
+    {
+        return 'el envío de '.$this->tipo.'s a la aseguradora ('.$this->cantidad.' jugadores)';
+    }
+
     protected $table = 'seguro_envios';
 
     protected $fillable = ['tipo', 'poliza_id', 'fecha', 'cantidad', 'user_id'];

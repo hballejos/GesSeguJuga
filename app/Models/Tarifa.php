@@ -7,6 +7,15 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Tarifa extends Model
 {
+    use \App\Models\Concerns\Auditable;
+
+    public const AUDITORIA_MODULO = 'Configuración';
+
+    public function auditoriaNombre(): string
+    {
+        return 'el valor de cuota #'.$this->id.' ('.pesos($this->monto).')';
+    }
+
     protected $table = 'tarifas';
 
     protected $fillable = ['actividad_id', 'categoria_id', 'edad_desde', 'edad_hasta', 'monto', 'vigente_desde'];

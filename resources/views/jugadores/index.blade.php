@@ -3,7 +3,8 @@
 
 @section('contenido')
 <div class="encabezado">
-    <div><h1>Jugadores</h1><span class="suave">{{ $jugadores->total() }} resultado(s)</span></div>
+    <div><h1>Jugadores del período</h1><span class="suave">{{ $jugadores->total() }} resultado(s) ·
+        <a href="{{ route('jugadores.historicos') }}">{{ $historicos }} en históricos</a></span></div>
     <div class="acciones">
         <a class="btn sec" href="{{ route('jugadores.ficha-alta') }}" target="_blank" title="Ficha en blanco para que completen los padres o tutores">Ficha de alta para imprimir</a>
         @can('jugadores.exportar')<a class="btn sec" href="{{ route('jugadores.exportar', request()->query()) }}" title="Descarga los jugadores del filtro actual">Exportar (Excel)</a>@endcan
@@ -53,28 +54,30 @@
             <option value="si" @selected(request('deuda') === 'si')>Con deuda</option>
         </select>
     </div>
-    <div>
-        <label>Estado</label>
-        <select name="estado">
-            <option value="activo" @selected($estado === 'activo')>Activos</option>
-            <option value="baja" @selected($estado === 'baja')>De baja</option>
-            <option value="todos" @selected($estado === 'todos')>Todos</option>
-        </select>
-    </div>
     <div><button class="btn">Filtrar</button> <a href="{{ route('jugadores.index') }}" class="btn sec">Limpiar</a></div>
 </form>
+
+@can('jugadores.editar')
+<form method="POST" action="{{ route('jugadores.periodo.historicos') }}" id="form-historicos" class="panel filtros" data-confirmar="¿Pasar a históricos a los jugadores tildados? Dejan de figurar en el período, se cierran sus actividades y, si tienen seguro, quedan en Seguros → Bajas pendientes.">
+    @csrf
+    <div style="flex:2;min-width:220px"><label>Con los tildados</label>
+        <input type="text" name="motivo" maxlength="160" placeholder="Motivo (opcional): dejó de venir, se mudó, terminó la temporada…"></div>
+    <div><label>Fecha</label><input type="date" name="fecha" value="{{ now()->toDateString() }}"></div>
+    <div><button class="btn sec">Pasar a históricos</button></div>
+</form>
+@endcan
 
 <div class="panel tabla-env" style="padding:0">
     <table>
         <thead>
-        <tr><th>Jugador</th><th>DNI</th><th>Actividad / categoría</th><th>Seguro</th><th class="num">Deuda</th><th></th></tr>
+        <tr>@can('jugadores.editar')<th style="width:30px"><input type="checkbox" data-todos="act" title="Marcar todos"></th>@endcan<th>Jugador</th><th>DNI</th><th>Actividad / categoría</th><th>Seguro</th><th class="num">Deuda</th><th></th></tr>
         </thead>
         <tbody>
         @forelse ($jugadores as $j)
             <tr>
+                @can('jugadores.editar')<td><input type="checkbox" name="ids[]" value="{{ $j->id }}" form="form-historicos" data-grupo="act"></td>@endcan
                 <td>
                     <a href="{{ route('jugadores.show', $j) }}"><b>{{ $j->apellido }}</b>, {{ $j->nombre }}</a>
-                    @if ($j->estado === 'baja') <span class="cartel gris">baja</span> @endif
                     @if ($j->exento) <span class="cartel azul">exento</span> @endif
                 </td>
                 <td>{{ $j->dni }}</td>
@@ -94,10 +97,28 @@
                 <td class="num">@can('cuotas.cobrar')<a class="btn sec chico" href="{{ route('pagos.create', $j) }}">Cobrar</a>@endcan</td>
             </tr>
         @empty
-            <tr><td colspan="6" class="suave">No hay jugadores con esos filtros.</td></tr>
+            <tr><td colspan="7" class="suave">No hay jugadores dados de alta en el período con esos filtros.
+                @if ($historicos) Buscalos en <a href="{{ route('jugadores.historicos', ['q' => request('q')]) }}">Jugadores históricos</a> para darlos de alta. @endif</td></tr>
         @endforelse
         </tbody>
     </table>
 </div>
 {{ $jugadores->links() }}
+
+@can('jugadores.inicio_periodo')
+<details class="panel" style="margin-top:16px">
+    <summary><b>Inicio de período: pasar a TODOS a históricos</b></summary>
+    <p class="ayuda">Para empezar un período nuevo desde cero: todos los jugadores de esta lista pasan a <b>Jugadores históricos</b> (no se borra nada:
+        datos, tutores, cuotas, recibos, seguros y siniestros quedan guardados). Después, desde históricos, tildás a los que juegan y los das de alta en el período.<br>
+        Antes de hacerlo, el sistema guarda una copia de seguridad completa. Los que tengan seguro quedan en <b>Seguros → Bajas pendientes</b> hasta que
+        los vuelvas a dar de alta (al reactivarlos, salen de esa lista solos).</p>
+    <form method="POST" action="{{ route('jugadores.periodo.todos') }}" class="filtros" data-confirmar="¿Pasar a TODOS los jugadores activos a históricos? Se hace una copia de seguridad antes.">
+        @csrf
+        <div style="flex:2;min-width:200px"><label>Motivo</label><input type="text" name="motivo" maxlength="160" value="Inicio de período {{ now()->year + (now()->month >= 11 ? 1 : 0) }}"></div>
+        <div><label>Fecha</label><input type="date" name="fecha" value="{{ now()->toDateString() }}" required></div>
+        <div><label>Escribí HISTORICOS para confirmar</label><input type="text" name="confirmacion" autocomplete="off" required></div>
+        <div><button class="btn peligro">Pasar todos a históricos</button></div>
+    </form>
+</details>
+@endcan
 @endsection

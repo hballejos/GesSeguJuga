@@ -185,7 +185,7 @@ class ImportarController extends Controller
             return back()->with('error', 'La primera fila tiene que tener los títulos de las columnas (al menos Apellido, Nombre y DNI). Descargá la plantilla.');
         }
 
-        $res = ['creados' => 0, 'actualizados' => 0, 'errores' => []];
+        $res = ['creados' => 0, 'actualizados' => 0, 'reactivados' => 0, 'errores' => []];
         $actividades = Actividad::with('categorias')->get()->keyBy(fn ($a) => $this->clave($a->nombre));
         $seguros = app(SegurosService::class);
 
@@ -232,6 +232,11 @@ class ImportarController extends Controller
 
                     $jugador = Jugador::where('dni', $dni)->first();
                     if ($jugador) {
+                        // Estar en el padrón = juega en el período: si estaba en históricos, vuelve a estar activo
+                        if ($jugador->estado !== 'activo') {
+                            $datos['estado'] = 'activo';
+                            $res['reactivados']++;
+                        }
                         $jugador->update($datos);
                         $res['actualizados']++;
                     } else {
@@ -242,7 +247,8 @@ class ImportarController extends Controller
                     if ($act) {
                         $insc = $jugador->inscripciones()->where('actividad_id', $act->id)->first();
                         if ($insc) {
-                            $insc->update(['categoria_id' => $cat?->id ?? $insc->categoria_id, 'activa' => true]);
+                            $insc->update(['categoria_id' => $cat?->id ?? $insc->categoria_id, 'activa' => true]
+                                + ($insc->activa ? [] : ['fecha_alta' => now()->toDateString()]));
                         } else {
                             $jugador->inscripciones()->create(['actividad_id' => $act->id, 'categoria_id' => $cat?->id, 'fecha_alta' => now()->toDateString()]);
                         }
@@ -272,7 +278,10 @@ class ImportarController extends Controller
             }
         }
 
-        return back()->with('ok', "Importación terminada: {$res['creados']} jugador(es) nuevos, {$res['actualizados']} actualizados.")
+        \App\Support\Auditor::registrar('importacion', 'Jugadores', 'Importó el padrón "'.\Illuminate\Support\Str::limit($archivo->getClientOriginalName(), 80).'": '.$res['creados'].' nuevos, '.$res['actualizados'].' actualizados, '.count($res['errores']).' con error');
+
+        return back()->with('ok', "Importación terminada: {$res['creados']} jugador(es) nuevos, {$res['actualizados']} actualizados"
+            .($res['reactivados'] ? " ({$res['reactivados']} estaban en históricos y volvieron al período)" : '').'.')
             ->with('errores_importacion', $res['errores']);
     }
 

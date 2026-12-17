@@ -8,6 +8,15 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Perfil extends Model
 {
+    use \App\Models\Concerns\Auditable;
+
+    public const AUDITORIA_MODULO = 'Usuarios';
+
+    public function auditoriaNombre(): string
+    {
+        return 'el perfil "'.$this->nombre.'"';
+    }
+
     protected $table = 'perfiles';
 
     protected $fillable = ['clave', 'nombre', 'permisos', 'sistema'];

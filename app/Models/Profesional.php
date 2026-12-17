@@ -7,6 +7,15 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Profesional extends Model
 {
+    use \App\Models\Concerns\Auditable;
+
+    public const AUDITORIA_MODULO = 'Siniestros';
+
+    public function auditoriaNombre(): string
+    {
+        return 'al profesional '.$this->apellido.', '.$this->nombre;
+    }
+
     protected $table = 'profesionales';
 
     public const ESPECIALIDADES = [

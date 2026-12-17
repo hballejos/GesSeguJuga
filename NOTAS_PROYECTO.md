@@ -76,6 +76,20 @@ Pendiente:
 - Ingreso con huella en el celular: con `laravel/passkeys` (paquete oficial de Laravel, versión 0.x). Entrega aparte.
 - Manual de usuario y manual técnico (cuando quede cerrada la parte de Google Drive).
 
+## Actualización del 17/12/2026 (v11: jugadores del período / históricos, historial y auditoría)
+
+- **Jugadores del período** (estado `activo`) e **históricos** (estado `baja`): sin temporadas; cada alta y paso a históricos queda en
+  `jugador_periodos` (alta, baja, motivo, usuario). Se abre/cierra solo en `Jugador::booted()` al cambiar el estado.
+  `PeriodoService`: darAlta (misma actividad que la última vez o una elegida), pasarAHistoricos, todosAHistoricos (con copia previa).
+- Jugador nuevo = activo, con actividad obligatoria → queda en Seguros → Altas pendientes. Si el DNI ya existe (activo o histórico)
+  no se carga de nuevo: se avisa y se ofrece la ficha para reactivarlo. Importar padrón reactiva a los históricos que vienen en el archivo.
+- El estado ya no se edita en el formulario: botones "Pasar a históricos" (ficha y listado, uno o varios) y "Dar de alta en el período".
+- Permisos nuevos: `jugadores.inicio_periodo` (pasar todos a históricos) y `config.auditoria`. Solo Administrador los tiene de entrada.
+- **Auditoría** (`auditoria`, `App\Support\Auditor`, trait `Auditable` en los modelos): altas, modificaciones (antes → después) y
+  eliminaciones; ingresos, salidas e intentos fallidos; descargas, exportaciones, importación, copias, restauración, limpieza.
+  Secretos enmascarados. Se conserva al restaurar una copia. Configuración → Auditoría (filtros + Excel).
+- **Historial** en la ficha del jugador (`HistorialJugador`): períodos, actividades, seguro, siniestros, recibos, documentos y cambios.
+
 ## Decisiones tomadas
 
 - Los sistemas (club de seguros y guardería) quedan **separados**, cada uno con su base y su carpeta.

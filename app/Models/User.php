@@ -8,6 +8,15 @@ use Illuminate\Notifications\Notifiable;
 
 class User extends Authenticatable
 {
+    use \App\Models\Concerns\Auditable;
+
+    public const AUDITORIA_MODULO = 'Usuarios';
+
+    public function auditoriaNombre(): string
+    {
+        return 'al usuario '.$this->name.' ('.$this->email.')';
+    }
+
     use Notifiable;
 
     protected $fillable = ['name', 'email', 'password', 'rol', 'activo', 'debe_cambiar_clave'];

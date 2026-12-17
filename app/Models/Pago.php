@@ -10,6 +10,15 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 class Pago extends Model
 {
+    use \App\Models\Concerns\Auditable;
+
+    public const AUDITORIA_MODULO = 'Cuotas';
+
+    public function auditoriaNombre(): string
+    {
+        return 'el recibo N° '.$this->numero.' de '.($this->jugador?->nombre_completo ?? 'jugador #'.$this->jugador_id).' ('.pesos($this->monto).')';
+    }
+
     protected $table = 'pagos';
 
     public const MEDIOS = ['efectivo' => 'Efectivo', 'transferencia' => 'Transferencia'];

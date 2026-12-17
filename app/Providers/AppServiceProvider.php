@@ -49,6 +49,18 @@ class AppServiceProvider extends ServiceProvider
         // Permisos por perfil: @can('jugadores.editar') en las vistas, ->middleware('permiso:...') en las rutas
         Gate::before(fn ($u, string $permiso) => \App\Support\Permisos::existe($permiso) ? $u->puede($permiso) : null);
 
+        // Auditoría de ingresos al sistema
+        \Illuminate\Support\Facades\Event::listen(\Illuminate\Auth\Events\Login::class, function ($e) {
+            \App\Support\Auditor::registrar('ingreso', 'Sistema', 'Ingresó al sistema');
+        });
+        \Illuminate\Support\Facades\Event::listen(\Illuminate\Auth\Events\Logout::class, function ($e) {
+            \App\Support\Auditor::registrar('salida', 'Sistema', 'Salió del sistema');
+        });
+        \Illuminate\Support\Facades\Event::listen(\Illuminate\Auth\Events\Failed::class, function ($e) {
+            $email = mb_substr((string) ($e->credentials['email'] ?? ''), 0, 120);
+            \App\Support\Auditor::registrar('ingreso_fallido', 'Sistema', 'Intento de ingreso fallido con el email "'.$email.'"'.($e->user ? '' : ' (no existe ese usuario)'));
+        });
+
         Blade::if('admin', fn () => auth()->check() && auth()->user()->esAdmin());
     }
 }

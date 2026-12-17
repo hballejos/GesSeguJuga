@@ -40,7 +40,7 @@
                     </div>
                 </div>
                 @if ($jugador->estado === 'baja')
-                    <div class="alerta aviso" style="margin-top:8px">Jugador dado de BAJA</div>
+                    <div class="alerta aviso" style="margin-top:8px">Jugador HISTÓRICO: no está dado de alta en el período</div>
                 @endif
                 <div style="margin:10px 0">
                     @foreach ($jugador->inscripciones as $i)

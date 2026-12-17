@@ -66,6 +66,8 @@ class PresentacionController extends Controller
             return back()->with('error', 'No se pudo armar el documento: '.$e->getMessage());
         }
 
+        \App\Support\Auditor::registrar('descarga', 'Siniestros', 'Descargó "'.$nombre.'" del siniestro #'.$siniestro->id.' de '.($siniestro->jugador?->nombre_completo ?? ''), $siniestro);
+
         return response()->download($tmp, $nombre, ['Content-Type' => $tipo])->deleteFileAfterSend();
     }
 

@@ -19,7 +19,7 @@
             <tbody>
             @forelse ($resultados as $j)
                 <tr>
-                    <td>{{ $j->nombre_completo }} @if ($j->estado === 'baja')<span class="cartel gris">baja</span>@endif</td>
+                    <td>{{ $j->nombre_completo }} @if ($j->estado === 'baja')<span class="cartel gris">histórico</span>@endif</td>
                     <td>{{ $j->dni }}</td>
                     <td>@include('partials.seguro', ['s' => $j->resumenSeguro()])</td>
                     <td class="num">{{ pesos($j->deuda) }}</td>

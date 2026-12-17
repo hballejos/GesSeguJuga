@@ -9,6 +9,15 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 class Siniestro extends Model
 {
+    use \App\Models\Concerns\Auditable;
+
+    public const AUDITORIA_MODULO = 'Siniestros';
+
+    public function auditoriaNombre(): string
+    {
+        return 'el siniestro #'.$this->id.' de '.($this->jugador?->nombre_completo ?? 'jugador #'.$this->jugador_id).' (del '.fecha($this->fecha).')';
+    }
+
     protected $table = 'siniestros';
 
     public const ESTADOS = [

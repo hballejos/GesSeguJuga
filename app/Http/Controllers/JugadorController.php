@@ -6,6 +6,7 @@ use App\Models\Actividad;
 use App\Models\Inscripcion;
 use App\Models\Jugador;
 use App\Models\Poliza;
+use App\Services\PeriodoService;
 use App\Services\SegurosService;
 use App\Models\Tutor;
 use Illuminate\Http\Request;
@@ -18,16 +19,108 @@ class JugadorController extends Controller
     {
         $q = Jugador::conResumen()
             ->with(['inscripciones' => fn ($i) => $i->where('activa', true), 'inscripciones.actividad', 'inscripciones.categoria']);
-        $estado = $this->filtrar($q, $request);
+        $this->filtrar($q, $request, 'activo');
 
         $jugadores = $q->orderBy('apellido')->orderBy('nombre')->paginate(30)->withQueryString();
         $actividades = Actividad::with('categorias')->orderBy('nombre')->get();
+        $historicos = Jugador::where('estado', 'baja')->count();
 
-        return view('jugadores.index', compact('jugadores', 'actividades', 'estado'));
+        return view('jugadores.index', compact('jugadores', 'actividades', 'historicos'));
+    }
+
+    /** Jugadores históricos: todos los que no están dados de alta en el período, con sus datos guardados. */
+    public function historicos(Request $request)
+    {
+        $q = Jugador::query()->select('jugadores.*')
+            ->selectSub(\App\Models\Cuota::selectRaw('COALESCE(SUM(monto - pagado), 0)')->whereColumn('cuotas.jugador_id', 'jugadores.id'), 'deuda')
+            ->with(['periodos', 'inscripciones' => fn ($i) => $i->orderByDesc('fecha_baja'), 'inscripciones.actividad', 'inscripciones.categoria'])
+            ->withCount('siniestros')
+            ->buscar($request->query('q'))
+            ->where('estado', 'baja');
+        if ($request->filled('actividad')) {
+            $q->whereHas('inscripciones', function ($i) use ($request) {
+                $i->where('actividad_id', $request->query('actividad'));
+                if ($request->filled('categoria')) {
+                    $i->where('categoria_id', $request->query('categoria'));
+                }
+            });
+        }
+        if ($request->filled('nacidos')) {
+            $q->whereYear('fecha_nacimiento', (int) $request->query('nacidos'));
+        }
+
+        return view('jugadores.historicos', [
+            'jugadores' => $q->orderBy('apellido')->orderBy('nombre')->paginate(50)->withQueryString(),
+            'actividades' => Actividad::with('categorias')->orderBy('nombre')->get(),
+            'activos' => Jugador::where('estado', 'activo')->count(),
+        ]);
+    }
+
+    /** Uno o varios históricos vuelven a jugar: alta en el período (y quedan pendientes de alta en el seguro). */
+    public function darAltaPeriodo(Request $request, PeriodoService $periodos)
+    {
+        $d = $request->validate([
+            'ids' => ['required', 'array', 'min:1'],
+            'ids.*' => ['integer'],
+            'modo' => ['required', Rule::in(['anterior', 'elegida'])],
+            'actividad_id' => ['nullable', 'required_if:modo,elegida', 'exists:actividades,id'],
+            'categoria_id' => ['nullable', Rule::exists('categorias', 'id')->where('actividad_id', $request->input('actividad_id'))],
+            'fecha' => ['required', 'date'],
+        ], ['ids.required' => 'Tildá al menos un jugador.', 'actividad_id.required_if' => 'Elegí la actividad.']);
+
+        $jugadores = Jugador::whereIn('id', $d['ids'])->where('estado', 'baja')->get();
+        $detalle = [];
+        foreach ($jugadores as $j) {
+            $detalle[] = $j->nombre_completo.' ('.$periodos->darAlta($j, $d['modo'], $d['actividad_id'] ?? null, $d['categoria_id'] ?? null, $d['fecha']).')';
+        }
+        if ($jugadores->count() === 1) {
+            return redirect()->route('jugadores.show', $jugadores->first())
+                ->with('ok', 'Dado de alta en el período: '.$detalle[0].'. Queda en Seguros → Altas pendientes para mandarlo a la aseguradora.');
+        }
+
+        return back()->with('ok', $jugadores->count().' jugador(es) dados de alta en el período. Quedan en Seguros → Altas pendientes para mandarlos a la aseguradora.');
+    }
+
+    /** Uno o varios activos pasan a históricos (dejan de jugar en el período). */
+    public function pasarHistoricos(Request $request, PeriodoService $periodos)
+    {
+        $d = $request->validate([
+            'ids' => ['required', 'array', 'min:1'],
+            'ids.*' => ['integer'],
+            'fecha' => ['nullable', 'date'],
+            'motivo' => ['nullable', 'string', 'max:160'],
+        ], ['ids.required' => 'Tildá al menos un jugador.']);
+
+        $jugadores = Jugador::whereIn('id', $d['ids'])->where('estado', 'activo')->get();
+        foreach ($jugadores as $j) {
+            $periodos->pasarAHistoricos($j, $d['fecha'] ?? null, $d['motivo'] ?? null);
+        }
+        $msg = $jugadores->count() === 1 ? $jugadores->first()->nombre_completo.' pasó a históricos.' : $jugadores->count().' jugador(es) pasaron a históricos.';
+
+        return back()->with('ok', $msg.' Si tenían seguro, quedan en Seguros → Bajas pendientes.');
+    }
+
+    /** Inicio de período: TODOS los activos pasan a históricos (con copia de seguridad previa). */
+    public function todosHistoricos(Request $request, PeriodoService $periodos, \App\Services\RespaldoService $respaldos)
+    {
+        $d = $request->validate([
+            'confirmacion' => ['required', 'in:HISTORICOS'],
+            'motivo' => ['nullable', 'string', 'max:160'],
+            'fecha' => ['required', 'date'],
+        ], ['confirmacion.in' => 'Escribí HISTORICOS (en mayúsculas) para confirmar.', 'confirmacion.required' => 'Escribí HISTORICOS (en mayúsculas) para confirmar.']);
+
+        @set_time_limit(0);
+        $copia = $respaldos->copiaLocal('manual', $request->user()->id);
+        if ($copia->estado !== 'ok') {
+            return back()->with('error', 'No se pudo hacer la copia de seguridad previa ('.$copia->mensaje.'). No se cambió nada.');
+        }
+        $n = $periodos->todosAHistoricos($d['motivo'] ?: 'Inicio de período', $d['fecha']);
+
+        return redirect()->route('jugadores.historicos')->with('ok', "{$n} jugadores pasaron a históricos (antes se hizo una copia de seguridad). Ahora dá de alta en el período a los que juegan: tildalos y usá \"Dar de alta en el período\".");
     }
 
     /** Aplica los filtros del listado (los mismos para ver y para exportar). Devuelve el estado elegido. */
-    private function filtrar($q, Request $request): string
+    private function filtrar($q, Request $request, string $estado): void
     {
         $q->buscar($request->query('q'));
 
@@ -43,12 +136,7 @@ class JugadorController extends Controller
         if ($request->query('deuda') === 'si') {
             $q->whereHas('cuotas', fn ($c) => $c->whereColumn('pagado', '<', 'monto'));
         }
-        $estado = $request->query('estado', 'activo');
-        if ($estado !== 'todos') {
-            $q->where('estado', $estado);
-        }
-
-        return $estado;
+        $q->where('estado', $estado);
     }
 
     /**
@@ -57,15 +145,25 @@ class JugadorController extends Controller
      */
     public function exportar(Request $request)
     {
+        $historicos = $request->query('estado') === 'baja';
         $q = Jugador::query()->with([
-            'inscripciones' => fn ($i) => $i->where('activa', true), 'inscripciones.actividad', 'inscripciones.categoria',
+            // de los históricos: la última actividad que hicieron
+            'inscripciones' => fn ($i) => $historicos ? $i->orderByDesc('fecha_baja') : $i->where('activa', true), 'inscripciones.actividad', 'inscripciones.categoria',
             'coberturas.poliza.aseguradora', 'coberturas.poliza.actividades', 'coberturas.aseguradora', 'tutores',
         ]);
-        $this->filtrar($q, $request);
+        if ($historicos) {
+            $q->buscar($request->query('q'))->where('estado', 'baja');
+            if ($request->filled('actividad')) {
+                $q->whereHas('inscripciones', fn ($i) => $i->where('actividad_id', $request->query('actividad')));
+            }
+        } else {
+            $this->filtrar($q, $request, 'activo');
+        }
+        \App\Support\Auditor::registrar('exportacion', 'Jugadores', 'Exportó a Excel el listado de jugadores '.($historicos ? 'históricos' : 'del período'));
 
         $actividadId = $request->query('actividad');
         $categoriaId = $request->query('categoria');
-        $partes = ['jugadores'];
+        $partes = [$historicos ? 'jugadores_historicos' : 'jugadores'];
         if ($actividadId && ($a = Actividad::find($actividadId))) {
             $partes[] = \Illuminate\Support\Str::slug($a->nombre);
         }
@@ -81,15 +179,16 @@ class JugadorController extends Controller
             'Tutor', 'Teléfono de contacto', 'Email de contacto', 'Estado',
         ];
 
-        return response()->streamDownload(function () use ($q, $titulos, $actividadId, $categoriaId) {
+        return response()->streamDownload(function () use ($q, $titulos, $actividadId, $categoriaId, $historicos) {
             $salida = fopen('php://output', 'w');
             fwrite($salida, "\xEF\xBB\xBF");
             fputcsv($salida, $titulos, ';', '"', '');
-            $q->orderBy('apellido')->orderBy('nombre')->chunk(200, function ($jugadores) use ($salida, $actividadId, $categoriaId) {
+            $q->orderBy('apellido')->orderBy('nombre')->chunk(200, function ($jugadores) use ($salida, $actividadId, $categoriaId, $historicos) {
                 foreach ($jugadores as $j) {
                     $vigentes = $j->coberturas->filter(fn ($c) => $c->estaVigente());
                     $tutor = $j->contactoCobro();
                     $inscripciones = $j->inscripciones
+                        ->when($historicos, fn ($c) => $c->take(1))
                         ->when($actividadId, fn ($c) => $c->where('actividad_id', (int) $actividadId))
                         ->when($categoriaId, fn ($c) => $c->where('categoria_id', (int) $categoriaId));
                     foreach ($inscripciones->isEmpty() ? [null] : $inscripciones as $i) {
@@ -105,7 +204,7 @@ class JugadorController extends Controller
                             $cob?->alta?->format('d/m/Y'), $cob?->baja?->format('d/m/Y'),
                             $cob && $cob->estaVigente() ? 'Asegurado' : ($cob?->baja ? 'Dado de baja' : 'Sin seguro'),
                             $tutor?->nombre_completo, $tutor?->telefono ?: $j->telefono, $tutor?->email ?: $j->email,
-                            $j->estado === 'baja' ? 'Baja' : 'Activo',
+                            $j->estado === 'baja' ? 'Histórico' : 'Activo',
                         ]), ';', '"', '');
                     }
                 }
@@ -126,8 +225,9 @@ class JugadorController extends Controller
     public function buscar(Request $request)
     {
         $res = Jugador::buscar($request->query('q'))->orderBy('apellido')->limit(15)
-            ->get(['id', 'nombre', 'apellido', 'dni'])
-            ->map(fn ($j) => ['id' => $j->id, 'texto' => $j->nombre_completo.' – DNI '.$j->dni]);
+            ->get(['id', 'nombre', 'apellido', 'dni', 'estado'])
+            ->map(fn ($j) => ['id' => $j->id, 'texto' => $j->nombre_completo.' – DNI '.$j->dni.($j->estado === 'baja' ? ' (histórico)' : ''), 'dni' => $j->dni, 'historico' => $j->estado === 'baja',
+                'url' => route('jugadores.show', $j->id)]);
 
         return response()->json($res);
     }
@@ -142,17 +242,23 @@ class JugadorController extends Controller
 
     public function store(Request $request)
     {
+        // Si ya está cargado (activo o en históricos) no se vuelve a cargar: se lo reactiva
+        $dni = preg_replace('/\D+/', '', (string) $request->input('dni'));
+        if ($dni !== '' && ($existente = Jugador::where('dni', $dni)->first())) {
+            return back()->withInput()->with('existente', $existente->id);
+        }
         $datos = $this->validarJugador($request);
+        $datos['estado'] = 'activo'; // un jugador nuevo entra al período y al seguro
         $request->validate([
             'tutores.*.nombre' => ['nullable', 'string', 'max:80'],
             'tutores.*.apellido' => ['nullable', 'string', 'max:80'],
             'tutores.*.telefono' => ['nullable', 'string', 'max:30'],
             'tutores.*.email' => ['nullable', 'email', 'max:120'],
             'tutores.*.relacion' => ['nullable', Rule::in(Tutor::RELACIONES)],
-            'actividad_id' => ['nullable', 'exists:actividades,id'],
-            'categoria_id' => ['nullable', 'exists:categorias,id'],
+            'actividad_id' => ['required', 'exists:actividades,id'],
+            'categoria_id' => ['nullable', Rule::exists('categorias', 'id')->where('actividad_id', $request->input('actividad_id'))],
             'asegurado_desde' => ['nullable', 'date'],
-        ]);
+        ], ['actividad_id.required' => 'Elegí la actividad: el jugador entra al período y al seguro de esa actividad.']);
 
         $jugador = DB::transaction(function () use ($request, $datos) {
             $jugador = Jugador::create($datos);
@@ -188,14 +294,15 @@ class JugadorController extends Controller
             return $jugador;
         });
 
-        return redirect()->route('jugadores.show', $jugador)->with('ok', 'Jugador cargado.');
+        return redirect()->route('jugadores.show', $jugador)->with('ok', 'Jugador cargado y dado de alta en el período.'
+            .($request->filled('asegurado_desde') ? '' : ' Queda en Seguros → Altas pendientes para mandarlo a la aseguradora.'));
     }
 
     public function show(Jugador $jugador)
     {
         $jugador->load([
             'tutores', 'inscripciones.actividad', 'inscripciones.categoria', 'coberturas.poliza.aseguradora', 'coberturas.aseguradora',
-            'cuotas', 'pagos', 'siniestros', 'adjuntos',
+            'cuotas', 'pagos', 'siniestros', 'adjuntos', 'periodos.usuarioAlta', 'periodos.usuarioBaja',
         ]);
 
         $deuda = (float) $jugador->cuotas->sum(fn ($c) => $c->saldo());
@@ -222,6 +329,8 @@ class JugadorController extends Controller
             'deuda' => $deuda,
             'contacto' => $contacto,
             'linkDeuda' => $linkDeuda,
+            'historial' => app(\App\Services\HistorialJugador::class)->eventos($jugador),
+            'todasActividades' => Actividad::with('categorias')->orderBy('nombre')->get(),
         ]);
     }
 
@@ -377,7 +486,6 @@ class JugadorController extends Controller
             'telefono' => ['nullable', 'string', 'max:30'],
             'email' => ['nullable', 'email', 'max:120'],
             'detalles' => ['nullable', 'string', 'max:5000'],
-            'estado' => ['required', Rule::in(['activo', 'baja'])],
             'descuento_pct' => ['nullable', 'numeric', 'min:0', 'max:100'],
         ]);
         $d['exento'] = $request->boolean('exento');
