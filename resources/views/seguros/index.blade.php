@@ -13,9 +13,9 @@
 </div>
 
 <div class="pestanas">
-    <a href="{{ route('seguros.index', ['ver' => 'altas', 'poliza' => $polizaId]) }}" class="{{ $tab === 'altas' ? 'activa' : '' }}">Altas pendientes @if ($cantAltas)<span class="num">{{ $cantAltas }}</span>@endif</a>
-    <a href="{{ route('seguros.index', ['ver' => 'bajas', 'poliza' => $polizaId]) }}" class="{{ $tab === 'bajas' ? 'activa' : '' }}">Bajas pendientes @if ($cantBajas)<span class="num">{{ $cantBajas }}</span>@endif</a>
-    <a href="{{ route('seguros.index', ['ver' => 'envios']) }}" class="{{ $tab === 'envios' ? 'activa' : '' }}">Listados enviados</a>
+    <a href="{{ route('seguros.index', ['ver' => 'altas'] + $filtro) }}" class="{{ $tab === 'altas' ? 'activa' : '' }}">Altas pendientes @if ($cantAltas)<span class="num">{{ $cantAltas }}</span>@endif</a>
+    <a href="{{ route('seguros.index', ['ver' => 'bajas'] + $filtro) }}" class="{{ $tab === 'bajas' ? 'activa' : '' }}">Bajas pendientes @if ($cantBajas)<span class="num">{{ $cantBajas }}</span>@endif</a>
+    <a href="{{ route('seguros.index', ['ver' => 'envios'] + $filtro) }}" class="{{ $tab === 'envios' ? 'activa' : '' }}">Listados enviados</a>
 </div>
 
 @if ($polizas->isEmpty())
@@ -25,7 +25,7 @@
         Marcalas en Configuración → Aseguradoras.</div>
 @endif
 
-@if ($tab !== 'envios')
+@if (true) {{-- filtros en las tres pestañas --}}
     <form method="GET" class="filtros">
         <input type="hidden" name="ver" value="{{ $tab }}">
         <div><label>Póliza</label>
@@ -33,7 +33,24 @@
                 <option value="">Todas</option>
                 @foreach ($polizas as $p)<option value="{{ $p->id }}" @selected($polizaId === $p->id)>{{ $p->titulo() }}@unless ($p->activa) (inactiva)@endunless</option>@endforeach
             </select></div>
+        <div><label>Actividad</label>
+            <select name="actividad" data-actividad="seg" onchange="this.form.categoria.value='';this.form.submit()">
+                <option value="">Todas</option>
+                @foreach ($actividades as $a)<option value="{{ $a->id }}" @selected($actividadId === $a->id)>{{ $a->nombre }}</option>@endforeach
+            </select></div>
+        <div><label>Categoría</label>
+            <select name="categoria" data-categorias="seg" onchange="this.form.submit()">
+                <option value="">Todas</option>
+                @foreach ($actividades as $a)
+                    @foreach ($a->categorias as $c)<option value="{{ $c->id }}" data-act="{{ $a->id }}" @selected($categoriaId === $c->id)>{{ $c->nombre }}</option>@endforeach
+                @endforeach
+            </select></div>
+        @if ($filtro)<div><a class="btn sec" href="{{ route('seguros.index', ['ver' => $tab]) }}">Quitar filtros</a></div>@endif
     </form>
+    @if ($actividadId)
+        <div class="alerta aviso" style="margin-bottom:12px">Filtrado: {{ $tab === 'envios' ? 'los listados se abren solo con' : 'solo se ven, se listan y se marcan' }} los jugadores de
+            <b>{{ $actividades->firstWhere('id', $actividadId)?->nombre }}@if ($categoriaId) – {{ $actividades->firstWhere('id', $actividadId)?->categorias->firstWhere('id', $categoriaId)?->nombre }}@endif</b>.</div>
+    @endif
 @endif
 
 {{-- ---------- ALTAS ---------- --}}
@@ -44,14 +61,16 @@
         <form method="POST" action="{{ route('seguros.altas') }}" id="form-altas">
             @csrf
             <input type="hidden" name="poliza" value="{{ $polizaId }}">
+            <input type="hidden" name="actividad" value="{{ $actividadId }}">
+            <input type="hidden" name="categoria" value="{{ $categoriaId }}">
             @foreach ($altas as $pid => $grupo)
                 @php($pol = $grupo->first()->poliza)
                 <div class="panel tabla-env" style="padding:0">
                     <h2 style="padding:12px 16px 0">
                         <span>{{ $pol->titulo() }} <span class="cartel aviso">{{ $grupo->count() }}</span></span>
                         <span class="acciones">
-                            <a class="btn sec chico" href="{{ route('seguros.listado', ['tipo' => 'alta', 'poliza' => $pid]) }}" target="_blank">Ver / imprimir listado</a>
-                            <a class="btn sec chico" href="{{ route('seguros.listado', ['tipo' => 'alta', 'poliza' => $pid, 'formato' => 'excel']) }}">Excel</a>
+                            <a class="btn sec chico" href="{{ route('seguros.listado', ['tipo' => 'alta', 'poliza' => $pid] + $filtro) }}" target="_blank">Ver / imprimir listado</a>
+                            <a class="btn sec chico" href="{{ route('seguros.listado', ['tipo' => 'alta', 'poliza' => $pid, 'formato' => 'excel'] + $filtro) }}">Excel</a>
                         </span>
                     </h2>
                     <table>
@@ -91,6 +110,8 @@
         <form method="POST" action="{{ route('seguros.bajas') }}" id="form-bajas">
             @csrf
             <input type="hidden" name="poliza" value="{{ $polizaId }}">
+            <input type="hidden" name="actividad" value="{{ $actividadId }}">
+            <input type="hidden" name="categoria" value="{{ $categoriaId }}">
             @foreach ($bajas as $pid => $grupo)
                 @php($pol = $grupo->first()->poliza)
                 <div class="panel tabla-env" style="padding:0">
@@ -98,8 +119,8 @@
                         <span>{{ $pol?->titulo() ?? 'Sin póliza asignada' }} <span class="cartel aviso">{{ $grupo->count() }}</span></span>
                         @if ($pid)
                             <span class="acciones">
-                                <a class="btn sec chico" href="{{ route('seguros.listado', ['tipo' => 'baja', 'poliza' => $pid]) }}" target="_blank">Ver / imprimir listado</a>
-                                <a class="btn sec chico" href="{{ route('seguros.listado', ['tipo' => 'baja', 'poliza' => $pid, 'formato' => 'excel']) }}">Excel</a>
+                                <a class="btn sec chico" href="{{ route('seguros.listado', ['tipo' => 'baja', 'poliza' => $pid] + $filtro) }}" target="_blank">Ver / imprimir listado</a>
+                                <a class="btn sec chico" href="{{ route('seguros.listado', ['tipo' => 'baja', 'poliza' => $pid, 'formato' => 'excel'] + $filtro) }}">Excel</a>
                             </span>
                         @endif
                     </h2>
@@ -145,8 +166,8 @@
                     <td class="num">{{ $e->cantidad }}</td>
                     <td>{{ $e->usuario?->name }}</td>
                     <td class="acciones">
-                        <a class="btn sec chico" href="{{ route('seguros.listado', ['envio' => $e->id]) }}" target="_blank">Ver / imprimir</a>
-                        <a class="btn sec chico" href="{{ route('seguros.listado', ['envio' => $e->id, 'formato' => 'excel']) }}">Excel</a>
+                        <a class="btn sec chico" href="{{ route('seguros.listado', ['envio' => $e->id] + \Illuminate\Support\Arr::except($filtro, 'poliza')) }}" target="_blank">Ver / imprimir</a>
+                        <a class="btn sec chico" href="{{ route('seguros.listado', ['envio' => $e->id, 'formato' => 'excel'] + \Illuminate\Support\Arr::except($filtro, 'poliza')) }}">Excel</a>
                     </td>
                 </tr>
             @empty

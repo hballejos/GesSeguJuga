@@ -26,18 +26,23 @@ class SeguroController extends Controller
     {
         $tab = in_array($request->query('ver'), ['altas', 'bajas', 'envios'], true) ? $request->query('ver') : 'altas';
         $polizaId = $request->integer('poliza') ?: null;
-        $altas = $this->seguros->altasPendientes($polizaId);
-        $bajas = $this->seguros->bajasPendientes($polizaId);
+        [$actividadId, $categoriaId] = $this->filtroActividad($request);
+        $altas = $this->seguros->altasPendientes($polizaId, $actividadId, $categoriaId);
+        $bajas = $this->seguros->bajasPendientes($polizaId, $actividadId, $categoriaId);
 
         return view('seguros.index', [
             'tab' => $tab,
             'polizaId' => $polizaId,
+            'actividadId' => $actividadId,
+            'categoriaId' => $categoriaId,
+            'filtro' => array_filter(['poliza' => $polizaId, 'actividad' => $actividadId, 'categoria' => $categoriaId]),
+            'actividades' => \App\Models\Actividad::with('categorias')->orderBy('nombre')->get(),
             'polizas' => Poliza::with('aseguradora', 'actividades')->orderByDesc('activa')->orderBy('nombre')->get(),
             'altas' => $altas->groupBy(fn ($p) => $p->poliza->id),
             'bajas' => $bajas->groupBy(fn ($c) => $c->poliza_id ?: 0),
             'cantAltas' => $altas->count(),
             'cantBajas' => $bajas->count(),
-            'envios' => $tab === 'envios' ? SeguroEnvio::with('poliza.aseguradora', 'usuario')->latest('fecha')->latest('id')->paginate(30)->withQueryString() : null,
+            'envios' => $tab === 'envios' ? SeguroEnvio::with('poliza.aseguradora', 'usuario')->when($polizaId, fn ($q) => $q->where('poliza_id', $polizaId))->latest('fecha')->latest('id')->paginate(30)->withQueryString() : null,
         ]);
     }
 
@@ -52,7 +57,7 @@ class SeguroController extends Controller
         $pares = array_map(fn ($p) => array_map('intval', explode('-', $p)), $d['pares']);
         $n = $this->seguros->darAlta($pares, $d['fecha'], $request->user()->id);
 
-        return redirect()->route('seguros.index', ['ver' => 'altas', 'poliza' => $request->input('poliza')])
+        return redirect()->route('seguros.index', ['ver' => 'altas'] + $this->filtroVolver($request))
             ->with('ok', "{$n} jugador(es) quedaron asegurados desde el ".fecha($d['fecha']).'.');
     }
 
@@ -66,7 +71,7 @@ class SeguroController extends Controller
         ], ['coberturas.required' => 'Marcá al menos un jugador.']);
         $n = $this->seguros->darBaja($d['coberturas'], $d['fecha'], $request->user()->id);
 
-        return redirect()->route('seguros.index', ['ver' => 'bajas', 'poliza' => $request->input('poliza')])
+        return redirect()->route('seguros.index', ['ver' => 'bajas'] + $this->filtroVolver($request))
             ->with('ok', "{$n} jugador(es) dados de baja del seguro el ".fecha($d['fecha']).'.');
     }
 
@@ -82,34 +87,71 @@ class SeguroController extends Controller
             'tipo' => ['nullable', Rule::in(['alta', 'baja'])],
             'envio' => ['nullable', 'integer'],
             'poliza' => ['nullable', 'integer'],
+            'actividad' => ['nullable', 'integer'],
+            'categoria' => ['nullable', 'integer'],
             'formato' => ['nullable', Rule::in(['excel', 'imprimir'])],
         ]);
         $polizaId = $request->integer('poliza') ?: null;
+        [$actividadId, $categoriaId] = $this->filtroActividad($request);
 
         if ($request->filled('envio')) {
             $envio = SeguroEnvio::with('poliza.aseguradora')->findOrFail($request->integer('envio'));
             $tipo = $envio->tipo;
             $columna = $tipo === 'baja' ? 'envio_baja_id' : 'envio_alta_id';
             $filas = Cobertura::with(['jugador.inscripciones.actividad', 'jugador.inscripciones.categoria', 'poliza.aseguradora'])
-                ->where($columna, $envio->id)->get()
+                ->where($columna, $envio->id)
+                ->when($actividadId, fn ($q) => $q->whereExists(fn ($e) => SegurosService::deLaActividad($e, $actividadId, $categoriaId)))
+                ->get()
                 ->map(fn ($c) => (object) ['jugador' => $c->jugador, 'poliza' => $c->poliza, 'fecha' => $tipo === 'baja' ? $c->baja : $c->alta]);
             $titulo = ($tipo === 'baja' ? 'Bajas' : 'Altas').' enviadas el '.fecha($envio->fecha);
             $polizas = collect([$envio->poliza])->filter();
         } else {
             $tipo = $request->query('tipo', 'alta');
             $filas = $tipo === 'baja'
-                ? $this->seguros->bajasPendientes($polizaId)->map(fn ($c) => (object) ['jugador' => $c->jugador, 'poliza' => $c->poliza, 'fecha' => null])
-                : $this->seguros->altasPendientes($polizaId)->map(fn ($p) => (object) ['jugador' => $p->jugador, 'poliza' => $p->poliza, 'fecha' => null]);
+                ? $this->seguros->bajasPendientes($polizaId, $actividadId, $categoriaId)->map(fn ($c) => (object) ['jugador' => $c->jugador, 'poliza' => $c->poliza, 'fecha' => null])
+                : $this->seguros->altasPendientes($polizaId, $actividadId, $categoriaId)->map(fn ($p) => (object) ['jugador' => $p->jugador, 'poliza' => $p->poliza, 'fecha' => null]);
             $titulo = $tipo === 'baja' ? 'Solicitud de bajas' : 'Solicitud de altas';
             $polizas = $filas->pluck('poliza')->filter()->unique('id');
         }
         $filas = $filas->sortBy(fn ($f) => [$f->poliza?->nombre, $f->jugador->apellido, $f->jugador->nombre])->values();
+        if ($actividadId) {
+            $titulo .= ' — '.$this->textoFiltro($actividadId, $categoriaId);
+        }
 
         if ($request->query('formato') === 'excel') {
             return $this->csv($filas, $tipo, $titulo);
         }
 
         return view('seguros.listado', compact('filas', 'tipo', 'titulo', 'polizas'));
+    }
+
+    /** Filtro por actividad y categoría (la categoría solo vale si es de esa actividad). @return array{0:?int,1:?int} */
+    private function filtroActividad(Request $request): array
+    {
+        $act = $request->integer('actividad') ?: null;
+        $cat = $act ? ($request->integer('categoria') ?: null) : null;
+        if ($cat && ! \App\Models\Categoria::whereKey($cat)->where('actividad_id', $act)->exists()) {
+            $cat = null;
+        }
+
+        return [$act, $cat];
+    }
+
+    private function filtroVolver(Request $request): array
+    {
+        return array_filter([
+            'poliza' => $request->integer('poliza') ?: null,
+            'actividad' => $request->integer('actividad') ?: null,
+            'categoria' => $request->integer('categoria') ?: null,
+        ]);
+    }
+
+    private function textoFiltro(int $actividadId, ?int $categoriaId): string
+    {
+        $a = \App\Models\Actividad::find($actividadId)?->nombre ?? '';
+        $c = $categoriaId ? \App\Models\Categoria::find($categoriaId)?->nombre : null;
+
+        return $a.($c ? ' – '.$c : '');
     }
 
     // ---------- Desde la ficha del jugador ----------

@@ -173,3 +173,25 @@ if (! function_exists('numero_a_letras')) {
         return $texto.' con '.str_pad((string) $centavos, 2, '0', STR_PAD_LEFT).'/100';
     }
 }
+
+if (! function_exists('cbu_valido')) {
+    /** CBU argentino: 22 números con dos dígitos verificadores (banco+sucursal y cuenta). */
+    function cbu_valido(?string $cbu): bool
+    {
+        $c = preg_replace('/\D/', '', (string) $cbu);
+        if (strlen($c) !== 22) {
+            return false;
+        }
+        $dv = function (string $num, array $pesos): int {
+            $s = 0;
+            foreach (str_split($num) as $i => $d) {
+                $s += (int) $d * $pesos[$i % count($pesos)];
+            }
+
+            return (10 - $s % 10) % 10;
+        };
+
+        return $dv(substr($c, 0, 7), [7, 1, 3, 9]) === (int) $c[7]
+            && $dv(substr($c, 8, 13), [3, 9, 7, 1]) === (int) $c[21];
+    }
+}

@@ -85,7 +85,7 @@
     <div class="fila">
         <div class="campo">
             <label class="check"><input type="checkbox" name="drive_activo" value="1" @checked($valores['drive_activo'] === '1')> Copia diaria en Google Drive</label>
-            <div class="ayuda">Base de datos completa + archivos nuevos o modificados. Se guardan las de los últimos 30 días y una por mes durante un año.</div>
+            <div class="ayuda">Copia completa: base de datos y todos los archivos adjuntos (fotos, documentos, certificados) en un solo archivo cifrado. Se guardan las de los últimos 30 días y una por mes durante un año.</div>
         </div>
         <div class="campo"><label>A partir de la hora</label>
             <select name="hora">

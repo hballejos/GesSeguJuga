@@ -17,6 +17,7 @@ use App\Http\Controllers\InicioController;
 use App\Http\Controllers\JugadorController;
 use App\Http\Controllers\MarcaController;
 use App\Http\Controllers\PagoController;
+use App\Http\Controllers\PasskeyController;
 use App\Http\Controllers\PerfilController;
 use App\Http\Controllers\PolizaController;
 use App\Http\Controllers\PresentacionController;
@@ -36,6 +37,8 @@ use Illuminate\Support\Facades\Route;
 // ---------- Público ----------
 Route::get('/login', [AuthController::class, 'form'])->name('login')->middleware('guest');
 Route::post('/login', [AuthController::class, 'login'])->middleware(['guest', 'throttle:10,1']);
+Route::post('/login/huella/opciones', [PasskeyController::class, 'opcionesIngreso'])->name('huella.opciones')->middleware(['guest', 'throttle:20,1']);
+Route::post('/login/huella', [PasskeyController::class, 'ingresar'])->name('huella.ingresar')->middleware(['guest', 'throttle:10,1']);
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 Route::get('/recibo/{token}', [PagoController::class, 'publico'])->name('recibo.publico')->where('token', '[A-Za-z0-9]{32,40}');
 Route::get('/marca/logo', [MarcaController::class, 'logo'])->name('marca.logo');
@@ -53,6 +56,9 @@ Route::middleware('auth')->group(function () {
     // ---------- Cualquier usuario activo ----------
     Route::get('/mi-clave', [UsuarioController::class, 'miClave'])->name('mi-clave');
     Route::post('/mi-clave', [UsuarioController::class, 'guardarMiClave']);
+    Route::post('/mi-clave/huella/opciones', [PasskeyController::class, 'opcionesRegistro'])->name('huella.registro.opciones');
+    Route::post('/mi-clave/huella', [PasskeyController::class, 'registrar'])->name('huella.registrar')->middleware('throttle:10,1');
+    Route::delete('/mi-clave/huella/{passkey}', [PasskeyController::class, 'quitar'])->name('huella.quitar');
 
     Route::get('/', [InicioController::class, 'index'])->name('inicio')->middleware('permiso:inicio.ver');
     Route::get('/consulta', [ConsultaController::class, 'index'])->name('consulta')->middleware('permiso:consulta.dni');
@@ -220,6 +226,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/config/usuarios', [UsuarioController::class, 'store'])->name('usuarios.store');
         Route::put('/config/usuarios/{usuario}', [UsuarioController::class, 'update'])->name('usuarios.update');
         Route::post('/config/usuarios/{usuario}/blanquear', [UsuarioController::class, 'blanquear'])->name('usuarios.blanquear');
+        Route::delete('/config/usuarios/{usuario}/huellas', [PasskeyController::class, 'quitarDeUsuario'])->name('usuarios.huellas.quitar');
         Route::post('/config/perfiles', [PerfilController::class, 'store'])->name('perfiles.store');
         Route::put('/config/perfiles/{perfil}', [PerfilController::class, 'update'])->name('perfiles.update');
         Route::delete('/config/perfiles/{perfil}', [PerfilController::class, 'destroy'])->name('perfiles.destroy');

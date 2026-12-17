@@ -70,10 +70,7 @@ Hecho:
   en `PresentacionSiniestro`, más la entrada en `Aseguradora::FORMATOS`.
 
 Pendiente:
-- Revisar el CBU del club: en la nota de ejemplo figura "3 0170376220000001151602" (23 números; un CBU tiene 22).
 - Crear la aplicación de Google de HB (LEEME sección 9) y pegar ID y secreto en `config/respaldos.php`.
-- Error 503 en siniestros con perfil administrativo: esperando los registros del servidor.
-- Ingreso con huella en el celular: con `laravel/passkeys` (paquete oficial de Laravel, versión 0.x). Entrega aparte.
 - Manual de usuario y manual técnico (cuando quede cerrada la parte de Google Drive).
 
 ## Actualización del 17/12/2026 (v11: jugadores del período / históricos, historial y auditoría)
@@ -88,7 +85,30 @@ Pendiente:
 - **Auditoría** (`auditoria`, `App\Support\Auditor`, trait `Auditable` en los modelos): altas, modificaciones (antes → después) y
   eliminaciones; ingresos, salidas e intentos fallidos; descargas, exportaciones, importación, copias, restauración, limpieza.
   Secretos enmascarados. Se conserva al restaurar una copia. Configuración → Auditoría (filtros + Excel).
+- **Drive guarda la copia completa**: `copia_…zip.enc` (base + todos los adjuntos, igual que la del servidor) en la carpeta de copias;
+  los adjuntos sueltos se siguen subiendo (solo nuevos/modificados) para recuperarlos de a uno. Restaurar acepta `.zip.enc` y los `base_…sql.gz.enc` viejos.
 - **Historial** en la ficha del jugador (`HistorialJugador`): períodos, actividades, seguro, siniestros, recibos, documentos y cambios.
+
+## Actualización del 17/12/2026 (v12)
+
+- Copia de Drive completa (ver v11 arriba: `copia_…zip.enc`).
+- **Seguros**: filtro por actividad y categoría (además de póliza) en Altas pendientes, Bajas pendientes y Listados enviados;
+  los listados (ver/imprimir y Excel) y el "marcar todos" respetan el filtro. `SegurosService::deLaActividad()` para las bajas.
+
+## Actualización del 17/12/2026 (versión 13 de desarrollo = VERSIÓN 1.0, la inicial)
+
+- **Ingreso con huella** (llaves de acceso / WebAuthn) sin librerías: `app/Support/WebAuthn` (CBOR, COSE→PEM, verificación ES256/RS256),
+  `PasskeyController`, tabla `passkeys`, `public/js/huella.js`. Se registra desde "Mi contraseña"; en el ingreso, botón "Ingresar con huella".
+  Exige huella/cara/PIN (UV), https (salvo localhost) y que el contador avance si el dispositivo lo lleva. El administrador puede
+  quitar los dispositivos de un usuario (Usuarios → Editar). La llave queda atada al dominio con que se registró (rpId = host).
+- **CBU**: se valida largo (22) y los dos dígitos verificadores (`cbu_valido()`).
+- **Versión** en `Marca::VERSION` (se ve en el menú y en el ingreso). Los manuales llevan la misma versión.
+
+## Numeración de versiones (desde el 17/12/2026)
+
+Lo entregado hasta el 17/12/2026 (entregas de desarrollo v1 a v13) es la **versión 1.0**, la inicial con la que el club
+empieza a trabajar. Desde ahí: 1.1, 1.2… para mejoras y arreglos; 2.0 para un cambio grande. Cada versión actualiza
+`Marca::VERSION` / `VERSION_FECHA`, este archivo y el historial de los dos manuales.
 
 ## Decisiones tomadas
 

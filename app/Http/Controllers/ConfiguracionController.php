@@ -95,6 +95,9 @@ class ConfiguracionController extends Controller
         ]);
         if ($request->filled('banco_cbu')) {
             $request->merge(['banco_cbu' => preg_replace('/\D/', '', $request->input('banco_cbu'))]);
+            if (! cbu_valido($request->input('banco_cbu'))) {
+                return back()->withInput()->withErrors(['banco_cbu' => 'El CBU no es válido: tiene que tener 22 números y sus dígitos verificadores tienen que coincidir. Copialo del certificado del banco.']);
+            }
         }
 
         foreach (self::CLAVES as $c) {

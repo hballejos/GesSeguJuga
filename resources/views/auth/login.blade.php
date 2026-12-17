@@ -29,13 +29,17 @@
                 </div>
                 <button class="btn" style="width:100%;justify-content:center">Ingresar</button>
             </form>
+            <div id="huella-aviso" class="alerta mal" hidden style="margin:12px 0 0"></div>
+            <button type="button" class="btn sec" style="width:100%;justify-content:center;margin-top:10px"
+                data-huella-ingresar="{{ route('huella.ingresar') }}" data-opciones="{{ route('huella.opciones') }}">Ingresar con huella</button>
             <p style="text-align:center;margin:12px 0 0"><a href="{{ route('clave.pedir') }}">¿Olvidaste tu contraseña?</a></p>
         </div>
         <div class="pie-sistema">
             <img src="{{ \App\Support\Marca::logoSistema() }}" alt="">
-            {{ \App\Support\Marca::SISTEMA }} · HB Tecnología
+            {{ \App\Support\Marca::SISTEMA }} · HB Tecnología · versión {{ \App\Support\Marca::VERSION }}
         </div>
     </div>
 </div>
+<script src="{{ asset('js/huella.js') }}?v=1"></script>
 </body>
 </html>

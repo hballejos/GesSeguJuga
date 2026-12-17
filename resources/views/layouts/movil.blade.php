@@ -10,5 +10,6 @@
     @include('partials.alertas')
     @yield('contenido')
 </div>
+@stack('scripts')
 </body>
 </html>

@@ -77,6 +77,13 @@ Entrando desde el celular a `/consulta` con un usuario de consulta, en el menú 
 **“Agregar a la pantalla de inicio”**. Queda como una app. Para que se pueda instalar, el sistema tiene
 que estar publicado con **https** (en la PC local funciona solo como página).
 
+## 5 bis. Ingreso con huella
+
+Cada usuario registra su celular o PC en **Mi contraseña → Ingreso con huella** y después entra con
+**Ingresar con huella**. Necesita que el sistema se abra con **https** (en la PC funciona con `http://localhost`).
+La llave queda atada a la dirección con la que se registró: si el club cambia de dominio, hay que registrar de nuevo.
+Si alguien pierde el celular: *Usuarios → Editar → Quitar ingreso con huella*.
+
 ## 6. Pasarlo al servidor
 
 - Subí la carpeta completa (con `vendor`) y apuntá el dominio a la carpeta **`public`**.
@@ -96,10 +103,11 @@ El link del recibo que se manda por WhatsApp es público pero imposible de adivi
 
 Se configuran desde el sistema: **Configuración → Copias de seguridad** (solo Administrador).
 
-- **Google Drive (diaria, fuera del servidor):** la base completa cifrada todos los días a partir de la hora elegida,
-  y los archivos adjuntos (estudios, recetas, fotos, logo) cifrados de a uno, subiendo solo los nuevos o modificados.
-  En Drive se guardan las últimas 30 copias de la base y además la primera de cada mes durante 12 meses.
-  Las copias de los adjuntos no se borran nunca.
+- **Google Drive (diaria, fuera del servidor):** todos los días, a partir de la hora elegida, una **copia completa**
+  cifrada (`copia_…zip.enc`: la base y todos los adjuntos — estudios, recetas, fotos, logo, certificados).
+  Además cada adjunto se sube cifrado de a uno (solo los nuevos o modificados) para poder recuperarlos sueltos.
+  En Drive se guardan las últimas 30 copias completas y además la primera de cada mes durante 12 meses.
+  Los adjuntos sueltos no se borran nunca.
 - **En el servidor (semanal):** un .zip con la base y los adjuntos en `storage/app/private/respaldos/servidor`
   (se guardan las últimas N, por defecto 4). Se baja desde el historial de la misma pantalla.
 - **Antes de cada actualización** `actualizar.sh` hace además una copia con `respaldo.sh` en `~/respaldos`.
@@ -131,22 +139,22 @@ Configuración → Copias de seguridad:
   (aparece en el historial como "antes de restaurar"), así que siempre se puede volver atrás.
   Si la restauración se corta a la mitad, el sistema vuelve solo al estado anterior.
 - **Restaurar desde un archivo:** para una copia que no está en el historial. Acepta la copia de Drive
-  (`base_…sql.gz.enc`, pide la clave si es distinta de la cargada), la del servidor (`copia_…zip`) o una base `.sql.gz`
+  (`copia_…zip.enc` completa, o `base_…sql.gz.enc` de las anteriores a la v11; pide la clave si es distinta de la cargada), la del servidor (`copia_…zip`) o una base `.sql.gz`
   (incluso las de `respaldo.sh`).
 - **Recuperar adjuntos desde Drive:** baja los estudios, recetas y fotos que faltan o están dañados. No borra nada.
 - Se conservan la conexión con Drive, la clave, los horarios y el historial de copias.
   Los usuarios y contraseñas vuelven a ser los de la fecha de la copia.
 
-**Descargar** en el historial baja la base de Drive ya descifrada (`.sql.gz`, se importa con phpMyAdmin).
+**Descargar** en el historial baja la copia de Drive ya descifrada (`copia_….zip` con `base.sql.gz` y la carpeta `archivos`; la base se importa con phpMyAdmin).
 Sin el sistema, cualquier copia `.enc` se descifra en una PC con PHP (por ejemplo XAMPP):
 ```
-php instalador/descifrar.php base_AAAA-MM-DD_HHMMSS.sql.gz.enc
+php instalador/descifrar.php copia_AAAA-MM-DD_HHMMSS.zip.enc   (queda copia_….zip: base.sql.gz + carpeta archivos)
 ```
 
 ### Desastre: se perdió el servidor completo
 
 1. Instalar el sistema de nuevo (sección 6) y crear un administrador con `php artisan club:admin`.
-2. Desde Google Drive (carpeta "Gestión de Clubes – nombre del club" → "Base de datos") bajar la copia más reciente.
+2. Desde Google Drive (carpeta "Gestión de Clubes – nombre del club" → "Copias completas", o "Base de datos" en las instalaciones anteriores) bajar la copia más reciente.
 3. Entrar al sistema → Configuración → Copias de seguridad → **Restaurar desde un archivo**, subir esa copia
    y escribir la clave. (Si el archivo supera el límite de subida del hosting: descifrarlo con `descifrar.php`
    e importarlo con phpMyAdmin.)

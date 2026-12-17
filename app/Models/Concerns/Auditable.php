@@ -19,7 +19,11 @@ trait Auditable
             if ($m->auditoriaOmitida()) {
                 return;
             }
-            Auditor::registrar('crear', $m->auditoriaModulo(), 'Cargó '.$m->auditoriaNombre(), $m, Auditor::cambios($m, true));
+            $cambios = Auditor::cambios($m, true);
+            if (defined(get_class($m).'::AUDITORIA_IGNORAR')) {
+                $cambios = array_diff_key($cambios, array_flip($m::AUDITORIA_IGNORAR));
+            }
+            Auditor::registrar('crear', $m->auditoriaModulo(), 'Cargó '.$m->auditoriaNombre(), $m, $cambios);
         });
         static::updated(function ($m) {
             if ($m->auditoriaOmitida()) {

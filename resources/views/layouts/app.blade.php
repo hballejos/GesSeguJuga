@@ -64,7 +64,7 @@
         </div>
         <div class="sistema">
             <img src="{{ \App\Support\Marca::logoSistema() }}" alt="">
-            <span>{{ \App\Support\Marca::SISTEMA }}<small>HB Tecnología</small></span>
+            <span>{{ \App\Support\Marca::SISTEMA }}<small>HB Tecnología · versión {{ \App\Support\Marca::VERSION }}</small></span>
         </div>
     </aside>
 

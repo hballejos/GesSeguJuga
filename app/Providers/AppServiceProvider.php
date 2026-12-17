@@ -51,7 +51,8 @@ class AppServiceProvider extends ServiceProvider
 
         // Auditoría de ingresos al sistema
         \Illuminate\Support\Facades\Event::listen(\Illuminate\Auth\Events\Login::class, function ($e) {
-            \App\Support\Auditor::registrar('ingreso', 'Sistema', 'Ingresó al sistema');
+            $huella = app()->runningInConsole() ? null : request()->attributes->get('ingreso_huella');
+            \App\Support\Auditor::registrar('ingreso', 'Sistema', $huella ? 'Ingresó con huella desde "'.$huella.'"' : 'Ingresó al sistema');
         });
         \Illuminate\Support\Facades\Event::listen(\Illuminate\Auth\Events\Logout::class, function ($e) {
             \App\Support\Auditor::registrar('salida', 'Sistema', 'Salió del sistema');

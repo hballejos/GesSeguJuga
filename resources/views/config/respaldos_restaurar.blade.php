@@ -40,7 +40,7 @@
         <h2>Restaurar desde un archivo</h2>
         <p>Sirve para una instalación nueva o para una copia que ya no está en el historial. Se puede subir:</p>
         <ul>
-            <li>una copia de la base bajada de Google Drive (<code>base_…sql.gz.enc</code>), que se descifra con la clave;</li>
+            <li>una copia bajada de Google Drive (<code>copia_…zip.enc</code>, completa; o <code>base_…sql.gz.enc</code>, las anteriores que tenían solo la base), que se descifra con la clave;</li>
             <li>una copia del servidor (<code>copia_…zip</code>), con la base y los adjuntos;</li>
             <li>una base ya descifrada (<code>.sql.gz</code>), incluso las de <code>respaldo.sh</code>.</li>
         </ul>

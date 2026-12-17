@@ -87,6 +87,11 @@ class User extends Authenticatable
     }
 
     /** Pantalla a la que va después de entrar: el inicio, o la consulta por DNI si es solo para eso. */
+    public function passkeys(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(Passkey::class)->orderBy('nombre');
+    }
+
     public function paginaInicial(): string
     {
         return match (true) {

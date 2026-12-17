@@ -20,7 +20,7 @@ class UsuarioController extends Controller
     public function index(Request $request)
     {
         return view('config.usuarios', [
-            'usuarios' => User::with('perfil')->orderByDesc('activo')->orderBy('name')->get(),
+            'usuarios' => User::with('perfil')->withCount('passkeys')->orderByDesc('activo')->orderBy('name')->get(),
             'perfiles' => Perfil::withCount('usuarios')->orderByDesc('sistema')->orderBy('nombre')->get(),
             'modulos' => Permisos::MODULOS,
             'soyAdmin' => $request->user()->esAdmin(),

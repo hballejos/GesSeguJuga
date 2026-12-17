@@ -21,7 +21,8 @@ use Throwable;
 
 /**
  * Copias de seguridad del club:
- *  - Google Drive (cifradas): base de datos completa + adjuntos nuevos o modificados. Diaria.
+ *  - Google Drive (cifradas): copia completa (base + todos los adjuntos en un .zip.enc). Diaria.
+ *    Además cada adjunto se sube suelto (solo los nuevos o modificados) para poder recuperarlos de a uno.
  *  - Servidor (sin cifrar, dentro de storage/app/private): base + adjuntos en un .zip. Semanal.
  */
 class RespaldoService
@@ -114,7 +115,7 @@ class RespaldoService
             RespaldoArchivo::query()->delete(); // la carpeta es nueva: hay que volver a subir los adjuntos
         }
         $out = ['raiz' => $raiz];
-        foreach (['base' => 'Base de datos', 'adjuntos' => 'Archivos adjuntos'] as $clave => $nombre) {
+        foreach (['base' => 'Copias completas', 'adjuntos' => 'Archivos adjuntos'] as $clave => $nombre) {
             $id = cfg('google_carpeta_'.$clave);
             if (! $id || ! $d->existe($id)) {
                 $id = $d->crearCarpeta($nombre, $raiz);
@@ -140,22 +141,22 @@ class RespaldoService
             // 1) Adjuntos nuevos o modificados (antes que la base, así la base guarda el índice actualizado)
             [$nuevos, $totalAdj] = $this->subirAdjuntos($d, $c['adjuntos'], $clave);
 
-            // 2) Base de datos completa
+            // 2) Copia COMPLETA (base + todos los adjuntos en un solo archivo, igual que la del servidor), cifrada
             $tmp = $this->dirTemporal();
-            $gz = $tmp.'/base.sql.gz';
-            $enc = $tmp.'/base.enc';
-            $info = $this->volcarBase($gz);
-            Cifrado::cifrarArchivo($gz, $enc, $clave);
-            $nombre = 'base_'.now()->format('Y-m-d_His').'.sql.gz.enc';
+            $zipRuta = $tmp.'/copia.zip';
+            $enc = $tmp.'/copia.enc';
+            [$info, $adjuntos] = $this->armarZip($zipRuta);
+            Cifrado::cifrarArchivo($zipRuta, $enc, $clave);
+            @unlink($zipRuta);
+            $nombre = 'copia_'.now()->format('Y-m-d_His').'.zip.enc';
             $id = $d->subir($enc, $nombre, $c['base']);
             $r->fill([
                 'archivo' => $nombre,
                 'drive_id' => $id,
                 'bytes' => filesize($enc),
                 'clave_huella' => self::huella($clave),
-                'mensaje' => "Base: {$info['filas']} registros. Adjuntos: {$nuevos} nuevos de {$totalAdj}.",
+                'mensaje' => "Copia completa: base ({$info['filas']} registros) y {$adjuntos} adjuntos.",
             ]);
-            @unlink($gz);
             @unlink($enc);
 
             // 3) Borrar copias viejas de la base
@@ -174,23 +175,8 @@ class RespaldoService
             }
             $dir = storage_path('app/private/respaldos/servidor');
             @mkdir($dir, 0700, true);
-            $tmp = $this->dirTemporal();
-            $gz = $tmp.'/base.sql.gz';
-            $info = $this->volcarBase($gz);
-
             $nombre = 'copia_'.now()->format('Y-m-d_His').'.zip';
-            $zip = new \ZipArchive;
-            if ($zip->open($dir.'/'.$nombre, \ZipArchive::CREATE) !== true) {
-                throw new RuntimeException('No se pudo crear el archivo de la copia.');
-            }
-            $zip->addFile($gz, 'base.sql.gz');
-            $adjuntos = 0;
-            foreach ($this->archivosAdjuntos() as $rel => $abs) {
-                $zip->addFile($abs, 'archivos/'.$rel);
-                $adjuntos++;
-            }
-            $zip->close();
-            @unlink($gz);
+            [$info, $adjuntos] = $this->armarZip($dir.'/'.$nombre);
 
             $r->fill([
                 'archivo' => $nombre,
@@ -256,6 +242,35 @@ class RespaldoService
         return ['alerta' => $alerta, 'ultima' => $ultima];
     }
 
+    /**
+     * Arma la copia completa en un .zip: base.sql.gz + archivos/ (adjuntos, fotos, marca).
+     *
+     * @return array{0:array, 1:int} [info del volcado, cantidad de adjuntos]
+     */
+    private function armarZip(string $destino): array
+    {
+        if (! class_exists(\ZipArchive::class)) {
+            throw new RuntimeException('Falta la extensión zip de PHP.');
+        }
+        $gz = $this->dirTemporal().'/base_'.Str::random(6).'.sql.gz';
+        $info = $this->volcarBase($gz);
+        $zip = new \ZipArchive;
+        if ($zip->open($destino, \ZipArchive::CREATE | \ZipArchive::OVERWRITE) !== true) {
+            @unlink($gz);
+            throw new RuntimeException('No se pudo crear el archivo de la copia.');
+        }
+        $zip->addFile($gz, 'base.sql.gz');
+        $adjuntos = 0;
+        foreach ($this->archivosAdjuntos() as $rel => $abs) {
+            $zip->addFile($abs, 'archivos/'.$rel);
+            $adjuntos++;
+        }
+        $zip->close();
+        @unlink($gz);
+
+        return [$info, $adjuntos];
+    }
+
     /** Baja una copia de Drive y la descifra con la clave actual. Devuelve la ruta del .sql.gz temporal. */
     public function descargarDescifrada(Respaldo $r, ?string $claveManual = null, ?string $tmp = null): string
     {
@@ -302,10 +317,18 @@ class RespaldoService
         $dir = $this->dirRestaurar();
         if ($origen instanceof Respaldo) {
             if ($origen->destino === 'drive') {
-                $gz = $this->descargarDescifrada($origen, $claveManual, $dir);
-                ImportarSql::verificar($gz);
+                $archivo = $this->descargarDescifrada($origen, $claveManual, $dir);
+                if (self::esZip($archivo)) { // copia completa (desde la v11)
+                    $zip = $dir.'/copia_drive.zip';
+                    rename($archivo, $zip);
+                    $res = $this->extraerZip($zip, $dir);
+                    @unlink($zip);
 
-                return [$gz, null];
+                    return $res;
+                }
+                ImportarSql::verificar($archivo); // copias viejas: solo la base
+
+                return [$archivo, null];
             }
             $zip = $this->rutaLocal($origen) ?? throw new RuntimeException('La copia ya no está en el servidor.');
 
@@ -318,12 +341,22 @@ class RespaldoService
         }
         if (str_ends_with($nombre, '.enc')) {
             $clave = $claveManual ?: ($this->clave() ?? throw new RuntimeException('Escribí la clave de cifrado de la copia.'));
-            $gz = $dir.'/base.sql.gz';
+            $plano = $dir.'/descifrado.tmp';
             try {
-                Cifrado::descifrarArchivo($origen, $gz, $clave);
+                Cifrado::descifrarArchivo($origen, $plano, $clave);
             } catch (Throwable $e) {
                 throw new RuntimeException('No se pudo descifrar: '.$e->getMessage());
             }
+            if (self::esZip($plano)) { // copia completa de Drive (.zip.enc)
+                $zip = $dir.'/copia_drive.zip';
+                rename($plano, $zip);
+                $res = $this->extraerZip($zip, $dir);
+                @unlink($zip);
+
+                return $res;
+            }
+            $gz = $dir.'/base.sql.gz';
+            rename($plano, $gz);
             ImportarSql::verificar($gz);
 
             return [$gz, null];
@@ -335,7 +368,16 @@ class RespaldoService
 
             return [$gz, null];
         }
-        throw new RuntimeException('Formato no reconocido. Subí una copia de Drive (.sql.gz.enc), una del servidor (.zip) o una base (.sql.gz).');
+        throw new RuntimeException('Formato no reconocido. Subí una copia de Drive (.zip.enc o .sql.gz.enc), una del servidor (.zip) o una base (.sql.gz).');
+    }
+
+    private static function esZip(string $ruta): bool
+    {
+        $f = @fopen($ruta, 'rb');
+        $ini = $f ? fread($f, 4) : '';
+        $f && fclose($f);
+
+        return $ini === "PK\x03\x04";
     }
 
     /**

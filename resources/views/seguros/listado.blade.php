@@ -3,7 +3,7 @@
 @section('encabezado', $titulo)
 @section('botones')
     <a class="btn sec" href="{{ request()->fullUrlWithQuery(['formato' => 'excel']) }}">Descargar Excel</a>
-    <a class="btn sec" href="{{ route('seguros.index', ['ver' => $tipo === 'baja' ? 'bajas' : 'altas']) }}">Volver</a>
+    <a class="btn sec" href="{{ route('seguros.index', ['ver' => request()->filled('envio') ? 'envios' : ($tipo === 'baja' ? 'bajas' : 'altas')] + array_filter(request()->only('poliza', 'actividad', 'categoria'))) }}">Volver</a>
 @endsection
 
 @section('contenido')

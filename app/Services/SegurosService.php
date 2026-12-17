@@ -55,7 +55,7 @@ class SegurosService
      *
      * @return Collection<int, object{jugador: Jugador, poliza: Poliza}>
      */
-    public function altasPendientes(?int $polizaId = null): Collection
+    public function altasPendientes(?int $polizaId = null, ?int $actividadId = null, ?int $categoriaId = null): Collection
     {
         $hoy = now()->toDateString();
         $pares = DB::table('jugadores as j')
@@ -64,6 +64,8 @@ class SegurosService
             ->join('polizas as p', 'p.id', '=', 'ap.poliza_id')
             ->where('j.estado', 'activo')->where('i.activa', true)->where('p.activa', true)
             ->when($polizaId, fn ($q) => $q->where('p.id', $polizaId))
+            ->when($actividadId, fn ($q) => $q->where('i.actividad_id', $actividadId))
+            ->when($categoriaId, fn ($q) => $q->where('i.categoria_id', $categoriaId))
             ->whereNotExists(fn ($c) => $c->from('coberturas as c')
                 ->whereColumn('c.jugador_id', 'j.id')->whereColumn('c.poliza_id', 'p.id')
                 ->where(fn ($b) => $b->whereNull('c.baja')->orWhere('c.baja', '>', $hoy))
@@ -79,13 +81,14 @@ class SegurosService
      *
      * @return Collection<int, Cobertura> con ->motivo
      */
-    public function bajasPendientes(?int $polizaId = null): Collection
+    public function bajasPendientes(?int $polizaId = null, ?int $actividadId = null, ?int $categoriaId = null): Collection
     {
         $hoy = now()->toDateString();
 
         return Cobertura::with(['jugador.inscripciones.actividad', 'jugador.inscripciones.categoria', 'poliza.aseguradora', 'aseguradora'])
             ->where(fn ($b) => $b->whereNull('baja')->orWhere('baja', '>', $hoy))
             ->when($polizaId, fn ($q) => $q->where('poliza_id', $polizaId))
+            ->when($actividadId, fn ($q) => $q->whereExists(fn ($e) => self::deLaActividad($e, $actividadId, $categoriaId)))
             ->where(function ($w) {
                 $w->whereHas('jugador', fn ($j) => $j->where('estado', '!=', 'activo'))
                     ->orWhere(function ($x) {
@@ -106,6 +109,21 @@ class SegurosService
             })
             ->sortBy(fn ($c) => [$c->poliza?->nombre, $c->jugador->apellido, $c->jugador->nombre])
             ->values();
+    }
+
+    /**
+     * Filtro por actividad/categoría de una cobertura: el jugador hace (o hizo) esa actividad y la póliza la cubre.
+     * Se usa dentro de whereExists sobre "coberturas".
+     */
+    public static function deLaActividad($e, int $actividadId, ?int $categoriaId)
+    {
+        return $e->from('inscripciones as fi')
+            ->join('actividad_poliza as fap', 'fap.actividad_id', '=', 'fi.actividad_id')
+            ->whereColumn('fi.jugador_id', 'coberturas.jugador_id')
+            ->whereColumn('fap.poliza_id', 'coberturas.poliza_id')
+            ->where('fi.actividad_id', $actividadId)
+            ->when($categoriaId, fn ($q) => $q->where('fi.categoria_id', $categoriaId))
+            ->selectRaw('1');
     }
 
     /**

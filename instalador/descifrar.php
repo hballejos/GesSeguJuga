@@ -3,7 +3,8 @@
  * Descifra una copia de seguridad de Gestión de Clubes SIN tener el sistema instalado.
  * Sirve con cualquier PHP 8 (por ejemplo el de XAMPP):
  *
- *   php descifrar.php base_2026-12-09_031700.sql.gz.enc
+ *   php descifrar.php copia_2026-12-17_031700.zip.enc   (copia completa: base.sql.gz + archivos/)
+ *   php descifrar.php base_2026-12-09_031700.sql.gz.enc (copias anteriores: solo la base)
  *
  * Pide la clave de cifrado del club y crea el archivo descifrado al lado
  * (base_...sql.gz se importa con phpMyAdmin; los adjuntos quedan como el archivo original).

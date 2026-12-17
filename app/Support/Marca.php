@@ -9,6 +9,11 @@ class Marca
 {
     public const SISTEMA = 'Gestión de Clubes';
 
+    /** Versión del sistema (la misma que figura en los manuales) */
+    public const VERSION = '1.0';
+
+    public const VERSION_FECHA = '17/12/2026';
+
     public const SUBTITULO = 'Gestión de Jugadores y Cuotas Deportivas';
 
     /** Paletas listas para elegir: color principal (botones, links) y color del menú lateral. */

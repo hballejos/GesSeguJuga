@@ -28,6 +28,7 @@
                 <td>
                     @if ($u->activo)<span class="cartel ok">activo</span>@else<span class="cartel gris">inactivo</span>@endif
                     @if ($u->debe_cambiar_clave)<span class="cartel aviso">clave temporal</span>@endif
+                    @if ($u->passkeys_count)<span class="cartel azul">huella en {{ $u->passkeys_count }} disp.</span>@endif
                 </td>
                 <td style="min-width:300px">
                     @if (! $u->esAdmin() || $soyAdmin)
@@ -49,6 +50,11 @@
                             @if ($u->id !== auth()->id())
                                 <form method="POST" action="{{ route('usuarios.blanquear', $u) }}" data-confirmar="¿Poner una contraseña temporal a {{ $u->name }}? La actual deja de funcionar." style="margin-top:6px">
                                     @csrf <button class="btn sec chico">Blanquear contraseña (temporal)</button>
+                                </form>
+                            @endif
+                            @if ($u->passkeys_count)
+                                <form method="POST" action="{{ route('usuarios.huellas.quitar', $u) }}" data-confirmar="¿Quitar el ingreso con huella de {{ $u->name }} en todos sus dispositivos? (por ejemplo si perdió el celular)" style="margin-top:6px">
+                                    @csrf @method('DELETE') <button class="btn peligro chico">Quitar ingreso con huella</button>
                                 </form>
                             @endif
                         </details>
